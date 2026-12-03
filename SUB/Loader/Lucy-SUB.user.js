@@ -50,8 +50,16 @@
   function start() {
     if (started || !gameIsReady()) return false;
 
+    const playerName = String(
+      ROOT.Player?.Name ||
+      ROOT.Player?.Nickname ||
+      ROOT.Character?.Name ||
+      "Lucy Listener"
+    ).trim();
+
     const listener = ROOT.LucySUBCore.create({
-      label: "Lucy Listener"
+      label: playerName || "Lucy Listener",
+      metadata: { name: playerName || "Lucy Listener" }
     });
 
     const transport = ROOT.LucyBCV3Transport.create({
