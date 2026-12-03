@@ -2,7 +2,7 @@
 // @name         Lucy SUB
 // @namespace    https://github.com/AliciaxxBC/Lucy-s-Sub-Addon
 // @description  Lucy listener client and V3 room transport.
-// @version      1.0.1
+// @version      1.0.2
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R.*/
 // @exclude      *://*/changelog.html*
 // @run-at       document-end
