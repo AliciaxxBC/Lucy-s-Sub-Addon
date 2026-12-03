@@ -47,7 +47,7 @@
   function mount(apiRef,workspace){
     featureApi=apiRef;
     const style=make("style");style.id=STYLE_ID;
-    style.textContent = \`
+    style.textContent = `
       .lucy-control-heading{font-size:20px;font-weight:800;color:#ff9bcc;margin:0 0 5px}
       .lucy-control-intro{color:#bba5b3;font-size:12px;margin:0 0 14px}
       .lucy-control-target{color:#ffd2e8;background:#211421;border:1px solid #63334f;border-radius:8px;padding:9px 11px;font-size:12px;margin:0 0 13px}
@@ -73,7 +73,7 @@
       .lucy-control-state{font-size:12px;color:#ffb5d8;min-height:18px;margin:10px 0}
       .lucy-control-back{margin-bottom:12px}
       @media(max-width:460px){.lucy-control-grid{gap:7px}.lucy-control-card{padding:10px}.lucy-control-card-title{font-size:12px}.lucy-control-card-description{font-size:10px}}
-    \`;
+    `;
     document.head.appendChild(style);
     indexView=make("section");
     indexView.append(make("h1","lucy-control-heading","Control"),make("p","lucy-control-intro","Search and open controls for your selected listener."));
