@@ -6,6 +6,12 @@
 // @author       AliciaxxBC
 // @match        https://www.bondageprojects.elementfx.com/*
 // @match        https://bondageprojects.elementfx.com/*
+// @match        https://www.bondageprojects.com/*
+// @match        https://bondageprojects.com/*
+// @match        https://www.bondage-europe.com/*
+// @match        https://bondage-europe.com/*
+// @match        https://www.bondage-asia.com/*
+// @match        https://bondage-asia.com/*
 // @run-at       document-idle
 // @noframes
 // @grant        none
