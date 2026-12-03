@@ -272,11 +272,10 @@
       const packet = normalizeIncoming(event, localId);
 
       if (!packet) return;
+      // Keep same-account messages: DOM and SUB may intentionally run
+      // together in one game client and must be able to discover each other.
 
-      // Ignore messages sent by this same game client.
-      if (event.sender === memberNumber) return;
-
-      for (const listener of [...listeners]) {
+for (const listener of [...listeners]) {
         try {
           listener(packet);
         } catch (error) {
