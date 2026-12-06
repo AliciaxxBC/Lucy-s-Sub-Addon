@@ -12,7 +12,13 @@
     register(listener) {
       let input = null;
       let observer = null;
-      const bootStatus = ROOT.__LUCY_ACCOUNT_PLAY_BOOT_STATUS__ || {};
+
+      // Ensure we always work with the same shared status object
+      if (!ROOT.__LUCY_ACCOUNT_PLAY_BOOT_STATUS__) {
+        ROOT.__LUCY_ACCOUNT_PLAY_BOOT_STATUS__ = {};
+      }
+      const bootStatus = ROOT.__LUCY_ACCOUNT_PLAY_BOOT_STATUS__;
+
       let loginScreenSeen = Boolean(bootStatus.loginScreenSeen);
       let inputActivity = Boolean(bootStatus.inputActivity);
       let stopped = false;
@@ -22,11 +28,10 @@
         : [];
 
       function persist() {
-        ROOT.__LUCY_ACCOUNT_PLAY_BOOT_STATUS__ = {
-          loginScreenSeen,
-          inputActivity,
-          lucyslaptazdom: lucyslaptazdom.slice()
-        };
+        // Mutate the shared object instead of replacing it
+        bootStatus.loginScreenSeen = loginScreenSeen;
+        bootStatus.inputActivity = inputActivity;
+        bootStatus.lucyslaptazdom = lucyslaptazdom.slice();
       }
 
       function onInput() {
