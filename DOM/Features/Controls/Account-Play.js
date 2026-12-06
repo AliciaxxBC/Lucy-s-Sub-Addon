@@ -8,7 +8,6 @@
     console.error("[Lucy Account Play] Control panel is not loaded.");
     return;
   }
-
   ROOT.LucyControlPanel.registerControl({
     id: "account-play",
     title: "Account Play",
@@ -21,77 +20,59 @@
         if (value !== undefined) node.textContent = String(value);
         return node;
       };
-
       let selectedId = null;
       const target = make("div", "lucy-control-target", "No listener selected.");
-      const state = make("p", "lucy-control-state", "Waiting for listener status.");
       const details = make("div", "lucy-control-multiplier", "Login field: not checked");
       const reveal = make("button", "lucy-button", "Reveal Password");
       reveal.type = "button";
       reveal.disabled = true;
       reveal.title = "Password reveal is not implemented.";
-      const note = make(
-        "p",
-        "lucy-control-note",
-        "The listener reports whether the login field is present and its character count. Password contents are not collected or transmitted. The reveal control is a placeholder."
-      );
-
-      workspace.append(target, details, reveal, note, state);
+      const note = make("p", "lucy-control-note",
+        "The listener reports login-field presence and input activity only. It does not read, store, or transmit password contents. Reveal Password is a placeholder.");
+      const status = make("p", "lucy-control-state", "Waiting for listener status.");
+      workspace.append(target, details, reveal, note, status);
 
       function queryStatus(peer) {
         selectedId = peer?.id || null;
         target.textContent = peer
           ? "Target listener: " + (peer.label || peer.id) + " · ID " + peer.id
           : "No listener selected. Select one on Dashboard.";
-
         if (!peer || !peer.online) {
           details.textContent = "Login field: unavailable";
-          state.textContent = peer
-            ? "Selected listener is offline."
-            : "Choose a listener to check login status.";
+          status.textContent = peer ? "Selected listener is offline." : "Choose a listener to check login status.";
           return;
         }
-
         details.textContent = "Checking login field…";
-        state.textContent = "Requesting status from listener…";
+        status.textContent = "Requesting status from listener…";
         try {
           context.sendCommand("accountplay.status", {}, peer.id);
         } catch (error) {
-          state.textContent = "Could not request status: " + (error.message || error);
+          status.textContent = "Could not request status: " + (error.message || error);
         }
       }
 
       const offSelection = context.onSelectionChange(queryStatus);
       const offResponse = context.onResponse(message => {
-        if (
-          message.command !== "accountplay.status" ||
-          String(message.from) !== String(selectedId)
-        ) return;
-
+        if (message.command !== "accountplay.status" ||
+            String(message.from) !== String(selectedId)) return;
         if (message.status !== "ok" || !message.result) {
           details.textContent = "Login field: status unavailable";
-          state.textContent = message.error?.message || message.status || "Request failed.";
+          status.textContent = message.error?.message || message.status || "Request failed.";
           return;
         }
-
         const result = message.result;
         details.textContent = result.detected
-          ? "Login field: detected · " +
-            (result.populated ? "has text · " : "empty · ") +
-            "Character count: " + result.characterCount
+          ? "Login field: detected · " + (result.inputActivity ? "input activity detected" : "no input activity observed")
           : "Login field: not detected";
-
-        state.textContent = "Status updated from listener.";
+        status.textContent = "Status updated from listener.";
       });
 
       queryStatus(context.getSelectedParticipant());
-
       return () => {
         offSelection?.();
         offResponse?.();
       };
     }
   });
-
   console.info("[Lucy Account Play] DOM control registered.");
 })();
