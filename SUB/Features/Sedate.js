@@ -58,29 +58,38 @@
 
       function notify(action) {
         try {
-          // Match BCX's local action-message mechanism. The SourceCharacter tag
-          // inserts the player's nickname inside the action text without
-          // creating a normal emote that BC prefixes with the player's name.
+          // Reproduce BCX's ChatRoomActionMessage payload directly. The game
+          // renders Type "Action" in its grey, parenthesised action style.
+          // SourceCharacter is resolved by the server using this dictionary entry.
           if (
-            typeof ROOT.ChatRoomActionMessage === "function" &&
-            ROOT.Player &&
-            typeof ROOT.Player.MemberNumber === "number" &&
-            typeof ROOT.CharacterNickname === "function"
+            typeof ROOT.ServerSend !== "function" ||
+            !ROOT.Player ||
+            typeof ROOT.Player.MemberNumber !== "number"
           ) {
-            ROOT.ChatRoomActionMessage(
-              `(Silly SourceCharacter Lucy forbids ${action} :3)`,
-              null,
-              [{
+            console.info("[Lucy Sedate] Blocked:", action);
+            return;
+          }
+
+          const playerNickname = typeof ROOT.CharacterNickname === "function"
+            ? ROOT.CharacterNickname(ROOT.Player)
+            : String(ROOT.Player.Name || "");
+
+          ROOT.ServerSend("ChatRoomChat", {
+            Content: "BCX_PLAYER_CUSTOM_DIALOG",
+            Type: "Action",
+            Target: undefined,
+            Dictionary: [
+              {
+                Tag: 'MISSING TEXT IN "Interface.csv": BCX_PLAYER_CUSTOM_DIALOG',
+                Text: `Silly SourceCharacter Lucy forbids ${action} :3`
+              },
+              {
                 Tag: "SourceCharacter",
                 MemberNumber: ROOT.Player.MemberNumber,
-                Text: ROOT.CharacterNickname(ROOT.Player)
-              }]
-            );
-          } else if (typeof ROOT.ChatRoomSendLocal === "function") {
-            ROOT.ChatRoomSendLocal(`Silly ${ROOT.Player?.Name || "you"} Lucy forbids ${action} :3`);
-          } else {
-            console.info("[Lucy Sedate] Blocked:", action);
-          }
+                Text: playerNickname
+              }
+            ]
+          });
         } catch (error) {
           console.warn("[Lucy Sedate] Could not display blocked-action feedback:", error);
         }
