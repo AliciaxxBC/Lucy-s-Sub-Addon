@@ -28,6 +28,12 @@
       let blockTyingOthers = false;
       let blockCommunication = false;
       let closed = false;
+      let unregisterCommand = null;
+      let statusCallbacks = null;
+      let statusKey = null;
+      let previousStatusCallback;
+      let hadPreviousStatusCallback = false;
+      let sedateStatusCallback = null;
 
       const feedbackText = "Lucy forbid that sweeite:3";
       const hookRemovers = [];
@@ -65,103 +71,7 @@
           button === "Escape";
       }
 
-      hook("DialogMenuButtonClick", 100, (args, next) => {
-        if (!blockSelfEscape) return next(args);
-
-        const buttons = ROOT.GetDialogMenuButtonArray?.();
-        if (!Array.isArray(buttons) || typeof ROOT.MouseIn !== "function") {
-          return next(args);
-        }
-
-        for (let index = 0; index < buttons.length; index++) {
-          if (
-            isSelfEscapeButton(buttons[index]) &&
-            ROOT.MouseIn(1885 - index * 110, 15, 90, 90)
-          ) {
-            notify();
-            return true;
-          }
-        }
-
-        return next(args);
-      });
-
-      const itemMenu = ROOT.DialogMenuMapping?.items;
-      if (!itemMenu || typeof itemMenu !== "object") {
-        throw new Error("DialogMenuMapping.items is unavailable.");
-      }
-
-      if (!itemMenu.clickStatusCallbacks ||
-          typeof itemMenu.clickStatusCallbacks !== "object") {
-        itemMenu.clickStatusCallbacks = {};
-      }
-
-      const statusCallbacks = itemMenu.clickStatusCallbacks;
-      const statusKey = "lucy_sedate_tying_others";
-      const previousStatusCallback = statusCallbacks[statusKey];
-
-      const sedateStatusCallback = function (character) {
-        if (blockTyingOthers && isOtherCharacter(character)) {
-          return "Restricted by Lucy Sedate";
-        }
-        if (typeof previousStatusCallback === "function") {
-          return previousStatusCallback.apply(this, arguments);
-        }
-        return undefined;
-      };
-
-      statusCallbacks[statusKey] = sedateStatusCallback;
-
-      hook("DialogMenuMapping.items.eventListeners._ClickDisabledButton", 100, (args, next) => {
-        const character = ROOT.DialogMenuMapping?.items?.C;
-        if (blockTyingOthers && isOtherCharacter(character)) {
-          notify();
-        }
-        return next(args);
-      });
-
-      const blockSpeech = (args, next) => {
-        if (blockCommunication) {
-          notify();
-          return true;
-        }
-        return next(args);
-      };
-
-      hook("ChatRoomSendChat", 100, blockSpeech);
-      hook("CommandParse", 100, blockSpeech);
-      hook("ChatRoomSendAttemptEmote", 100, blockSpeech);
-      hook("ChatRoomSendEmote", 100, blockSpeech);
-      hook("ChatRoomSendWhisper", 100, blockSpeech);
-      hook("ServerSendBeepMessage", 100, blockSpeech);
-
-      const unregister = listener.registerCommand("sedate.set", payload => {
-        if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-          throw new TypeError("Sedate settings must be an object.");
-        }
-
-        for (const key of [
-          "blockSelfEscape",
-          "blockTyingOthers",
-          "blockCommunication"
-        ]) {
-          if (typeof payload[key] !== "boolean") {
-            throw new TypeError("Sedate setting '" + key + "' must be true or false.");
-          }
-        }
-
-        blockSelfEscape = payload.blockSelfEscape;
-        blockTyingOthers = payload.blockTyingOthers;
-        blockCommunication = payload.blockCommunication;
-
-        return {
-          blockSelfEscape,
-          blockTyingOthers,
-          blockCommunication
-        };
-      });
-
-      return () => {
+      function cleanup() {
         if (closed) return;
         closed = true;
 
@@ -169,10 +79,14 @@
         blockTyingOthers = false;
         blockCommunication = false;
 
-        unregister?.();
+        unregisterCommand?.();
 
-        if (statusCallbacks[statusKey] === sedateStatusCallback) {
-          if (typeof previousStatusCallback === "function") {
+        if (
+          statusCallbacks &&
+          sedateStatusCallback &&
+          statusCallbacks[statusKey] === sedateStatusCallback
+        ) {
+          if (hadPreviousStatusCallback) {
             statusCallbacks[statusKey] = previousStatusCallback;
           } else {
             delete statusCallbacks[statusKey];
@@ -192,7 +106,119 @@
         } catch (error) {
           console.warn("[Lucy Sedate] Mod SDK cleanup failed:", error);
         }
-      };
+      }
+
+      try {
+        // BCX-style menu hit-testing: stop self-removal and escape actions
+        // without replacing the game's button array or modifying game assets.
+        hook("DialogMenuButtonClick", 100, (args, next) => {
+          if (!blockSelfEscape) return next(args);
+
+          const buttons = ROOT.GetDialogMenuButtonArray?.();
+          if (!Array.isArray(buttons) || typeof ROOT.MouseIn !== "function") {
+            return next(args);
+          }
+
+          for (let index = 0; index < buttons.length; index++) {
+            if (
+              isSelfEscapeButton(buttons[index]) &&
+              ROOT.MouseIn(1885 - index * 110, 15, 90, 90)
+            ) {
+              notify();
+              return true;
+            }
+          }
+
+          return next(args);
+        });
+
+        const itemMenu = ROOT.DialogMenuMapping?.items;
+        if (!itemMenu || typeof itemMenu !== "object") {
+          throw new Error("DialogMenuMapping.items is unavailable.");
+        }
+
+        if (!itemMenu.clickStatusCallbacks ||
+            typeof itemMenu.clickStatusCallbacks !== "object") {
+          throw new Error("DialogMenuMapping.items.clickStatusCallbacks is unavailable.");
+        }
+
+        statusCallbacks = itemMenu.clickStatusCallbacks;
+        statusKey = "lucy_sedate_tying_others";
+        hadPreviousStatusCallback = Object.prototype.hasOwnProperty.call(statusCallbacks, statusKey);
+        previousStatusCallback = statusCallbacks[statusKey];
+
+        // BCX uses clickStatusCallbacks to disable item-use buttons for a target.
+        sedateStatusCallback = function (character) {
+          if (blockTyingOthers && isOtherCharacter(character)) {
+            return "Restricted by Lucy Sedate";
+          }
+          if (typeof previousStatusCallback === "function") {
+            return previousStatusCallback.apply(this, arguments);
+          }
+          return undefined;
+        };
+
+        statusCallbacks[statusKey] = sedateStatusCallback;
+
+        // BCX's disabled-button event is the reliable point to display feedback
+        // when a listener attempts to use an item on another character.
+        hook("DialogMenuMapping.items.eventListeners._ClickDisabledButton", 100, (args, next) => {
+          const character = ROOT.DialogMenuMapping?.items?.C;
+          if (blockTyingOthers && isOtherCharacter(character)) {
+            notify();
+          }
+          return next(args);
+        });
+
+        // Block public chat, commands, emotes, whispers and outgoing beeps.
+        // Lucy's hidden DOM/SUB transport uses ServerSend directly and remains
+        // untouched by these user-facing send hooks.
+        const blockSpeech = (args, next) => {
+          if (blockCommunication) {
+            notify();
+            return true;
+          }
+          return next(args);
+        };
+
+        hook("ChatRoomSendChat", 100, blockSpeech);
+        hook("CommandParse", 100, blockSpeech);
+        hook("ChatRoomSendAttemptEmote", 100, blockSpeech);
+        hook("ChatRoomSendEmote", 100, blockSpeech);
+        hook("ChatRoomSendWhisper", 100, blockSpeech);
+        hook("ServerSendBeepMessage", 100, blockSpeech);
+
+        unregisterCommand = listener.registerCommand("sedate.set", payload => {
+          if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+            throw new TypeError("Sedate settings must be an object.");
+          }
+
+          for (const key of [
+            "blockSelfEscape",
+            "blockTyingOthers",
+            "blockCommunication"
+          ]) {
+            if (typeof payload[key] !== "boolean") {
+              throw new TypeError("Sedate setting '" + key + "' must be true or false.");
+            }
+          }
+
+          blockSelfEscape = payload.blockSelfEscape;
+          blockTyingOthers = payload.blockTyingOthers;
+          blockCommunication = payload.blockCommunication;
+
+          return {
+            blockSelfEscape,
+            blockTyingOthers,
+            blockCommunication
+          };
+        });
+      } catch (error) {
+        cleanup();
+        throw error;
+      }
+
+      return cleanup;
     }
   });
 
