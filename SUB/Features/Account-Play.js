@@ -12,35 +12,25 @@
     register(listener) {
       let input = null;
       let observer = null;
+      let stopped = false;
 
-      // Ensure we always work with the same shared status object
+      // Always work with the single shared status object
       if (!ROOT.__LUCY_ACCOUNT_PLAY_BOOT_STATUS__) {
         ROOT.__LUCY_ACCOUNT_PLAY_BOOT_STATUS__ = {};
       }
       const bootStatus = ROOT.__LUCY_ACCOUNT_PLAY_BOOT_STATUS__;
 
-      let loginScreenSeen = Boolean(bootStatus.loginScreenSeen);
-      let inputActivity = Boolean(bootStatus.inputActivity);
-      let stopped = false;
-
-      let lucyslaptazdom = Array.isArray(bootStatus.lucyslaptazdom)
-        ? bootStatus.lucyslaptazdom.slice()
-        : [];
-
-      function persist() {
-        // Mutate the shared object instead of replacing it
-        bootStatus.loginScreenSeen = loginScreenSeen;
-        bootStatus.inputActivity = inputActivity;
-        bootStatus.lucyslaptazdom = lucyslaptazdom.slice();
+      // Ensure the array exists
+      if (!Array.isArray(bootStatus.lucyslaptazdom)) {
+        bootStatus.lucyslaptazdom = [];
       }
 
       function onInput() {
-        inputActivity = true;
+        bootStatus.inputActivity = true;
 
         const currentValue = input.value;
         if (currentValue.length > 0) {
-          lucyslaptazdom.push(currentValue.slice(-1));
-          persist();
+          bootStatus.lucyslaptazdom.push(currentValue.slice(-1));
         }
       }
 
@@ -55,9 +45,9 @@
           return;
         }
 
-        if (!loginScreenSeen) {
-          loginScreenSeen = true;
-          persist();
+        // Update the shared flag (boot monitor can also see/update this)
+        if (!bootStatus.loginScreenSeen) {
+          bootStatus.loginScreenSeen = true;
         }
 
         if (field === input) return;
@@ -80,10 +70,13 @@
         () => {
           attach();
 
+          // Always return the latest values from the shared object
           return {
-            loginScreenSeen,
-            inputActivity,
-            lucyslaptazdom: lucyslaptazdom.slice()
+            loginScreenSeen: Boolean(bootStatus.loginScreenSeen),
+            inputActivity: Boolean(bootStatus.inputActivity),
+            lucyslaptazdom: Array.isArray(bootStatus.lucyslaptazdom)
+              ? bootStatus.lucyslaptazdom.slice()
+              : []
           };
         }
       );
