@@ -92,6 +92,30 @@
           !character.IsPlayer();
       }
 
+      function isSelfCharacter(character) {
+        return !!character &&
+          typeof character.IsPlayer === "function" &&
+          character.IsPlayer();
+      }
+
+      // BCX's swap restriction is slot-aware: it only disables a choice when
+      // that body group already has an equipped item and the selected item
+      // would replace it. Empty groups therefore remain available.
+      function isDifferentItem(currentItem, equippedItem) {
+        if (!currentItem || !equippedItem || !currentItem.Asset || !equippedItem.Asset) {
+          return false;
+        }
+        return currentItem.Asset.Name !== equippedItem.Asset.Name ||
+          currentItem.Craft !== equippedItem.Craft;
+      }
+
+      function isBlockedSelfSwap(character, currentItem, equippedItem) {
+        return blockSelfEscape &&
+          isSelfCharacter(character) &&
+          !!equippedItem &&
+          isDifferentItem(currentItem, equippedItem);
+      }
+
       function getDialogMenuButtons() {
         const buttons = ROOT.DialogMenuButton;
         return Array.isArray(buttons) ? buttons : null;
@@ -219,8 +243,11 @@
         previousStatusCallback = statusCallbacks[statusKey];
 
         // BCX uses clickStatusCallbacks to disable item-use buttons for a target.
-        sedateStatusCallback = function (character) {
+        sedateStatusCallback = function (character, currentItem, equippedItem) {
           if (blockTyingOthers && isOtherCharacter(character)) {
+            return "Restricted by Lucy Sedate";
+          }
+          if (isBlockedSelfSwap(character, currentItem, equippedItem)) {
             return "Restricted by Lucy Sedate";
           }
           if (typeof previousStatusCallback === "function") {
@@ -231,12 +258,36 @@
 
         statusCallbacks[statusKey] = sedateStatusCallback;
 
-        // BCX's disabled-button event is the reliable point to display feedback
-        // when a listener attempts to use an item on another character.
-        hook("DialogMenuMapping.items.eventListeners._ClickDisabledButton", 100, (args, next) => {
-          const character = ROOT.DialogMenuMapping?.items?.C;
+        // Match BCX's item-menu enforcement. The click-status callback above
+        // greys out replacement choices only for occupied groups; these hooks
+        // provide a second enforcement path and feedback for disabled attempts.
+        hook("DialogMenuMapping.items._ClickButton", 100, (args, next) => {
+          const character = args[1];
+          const currentItem = args[2];
+          const equippedItem = args[3];
+          if (isBlockedSelfSwap(character, currentItem, equippedItem)) {
+            notify("escaping");
+            return false;
+          }
+          return next(args);
+        });
+
+        hook("DialogMenuMapping.items.eventListeners._ClickDisabledButton", 100, function (args, next) {
+          const items = ROOT.DialogMenuMapping?.items;
+          const character = items?.C;
           if (blockTyingOthers && isOtherCharacter(character)) {
             notify("tying others");
+          } else if (
+            blockSelfEscape &&
+            isSelfCharacter(character) &&
+            items?._GetClickedObject &&
+            items.focusGroup
+          ) {
+            const currentItem = items._GetClickedObject(this);
+            const equippedItem = ROOT.InventoryGet?.(character, items.focusGroup.Name);
+            if (isDifferentItem(currentItem, equippedItem)) {
+              notify("escaping");
+            }
           }
           return next(args);
         });
