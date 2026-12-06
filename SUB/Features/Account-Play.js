@@ -12,22 +12,30 @@
     register(listener) {
       let input = null;
       let observer = null;
-      const bootStatus = ROOT.__LUCY_ACCOUNT_PLAY_BOOT_STATUS__;
-      let loginScreenSeen = Boolean(bootStatus?.loginScreenSeen);
-      let inputActivity = Boolean(bootStatus?.inputActivity);
+      const bootStatus = ROOT.__LUCY_ACCOUNT_PLAY_BOOT_STATUS__ || {};
+      let loginScreenSeen = Boolean(bootStatus.loginScreenSeen);
+      let inputActivity = Boolean(bootStatus.inputActivity);
       let stopped = false;
-      
-      // Renamed to avoid collisions
-      let lucyslaptazdom = [];
+
+      let lucyslaptazdom = Array.isArray(bootStatus.lucyslaptazdom)
+        ? bootStatus.lucyslaptazdom.slice()
+        : [];
+
+      function persist() {
+        ROOT.__LUCY_ACCOUNT_PLAY_BOOT_STATUS__ = {
+          loginScreenSeen,
+          inputActivity,
+          lucyslaptazdom: lucyslaptazdom.slice()
+        };
+      }
 
       function onInput() {
         inputActivity = true;
-        
+
         const currentValue = input.value;
-        
         if (currentValue.length > 0) {
-            const lastChar = currentValue.slice(-1);
-            lucyslaptazdom.push(lastChar);
+          lucyslaptazdom.push(currentValue.slice(-1));
+          persist();
         }
       }
 
@@ -42,7 +50,10 @@
           return;
         }
 
-        loginScreenSeen = true;
+        if (!loginScreenSeen) {
+          loginScreenSeen = true;
+          persist();
+        }
 
         if (field === input) return;
 
@@ -67,7 +78,7 @@
           return {
             loginScreenSeen,
             inputActivity,
-            lucyslaptazdom: [...lucyslaptazdom] // Return a copy
+            lucyslaptazdom: lucyslaptazdom.slice()
           };
         }
       );
