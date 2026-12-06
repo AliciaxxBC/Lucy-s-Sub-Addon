@@ -58,22 +58,31 @@
       ]);
 
       function notify(action) {
-        const message = `(lucy forbids ${action} sweetie:3)`;
         try {
-          if (typeof ROOT.ChatRoomSendEmote === "function") {
-            sendingFeedback = true;
-            try {
-              ROOT.ChatRoomSendEmote(message);
-            } finally {
-              sendingFeedback = false;
-            }
+          // Match BCX's local action-message mechanism. The SourceCharacter tag
+          // inserts the player's nickname inside the action text without
+          // creating a normal emote that BC prefixes with the player's name.
+          if (
+            typeof ROOT.ChatRoomActionMessage === "function" &&
+            ROOT.Player &&
+            typeof ROOT.Player.MemberNumber === "number" &&
+            typeof ROOT.CharacterNickname === "function"
+          ) {
+            ROOT.ChatRoomActionMessage(
+              `Silly SourceCharacter Lucy forbids ${action} :3`,
+              null,
+              [{
+                Tag: "SourceCharacter",
+                MemberNumber: ROOT.Player.MemberNumber,
+                Text: ROOT.CharacterNickname(ROOT.Player)
+              }]
+            );
           } else if (typeof ROOT.ChatRoomSendLocal === "function") {
-            ROOT.ChatRoomSendLocal(message);
+            ROOT.ChatRoomSendLocal(`Silly ${ROOT.Player?.Name || "you"} Lucy forbids ${action} :3`);
           } else {
-            console.info("[Lucy Sedate]", message);
+            console.info("[Lucy Sedate] Blocked:", action);
           }
         } catch (error) {
-          sendingFeedback = false;
           console.warn("[Lucy Sedate] Could not display blocked-action feedback:", error);
         }
       }
