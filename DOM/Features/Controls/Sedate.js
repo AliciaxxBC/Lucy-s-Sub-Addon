@@ -25,6 +25,7 @@
       };
 
       let selectedId = null;
+      let lastOnline = null;
 
       const make = (tag, className, value) => {
         const node = document.createElement(tag);
@@ -197,6 +198,7 @@
 
       function loadFor(peer, applySaved) {
         selectedId = peer?.id || null;
+        lastOnline = !!peer?.online;
         const saved = peer ? context.getSetting("state", null, peer.id) : null;
         Object.assign(state, normalise(saved));
         update();
@@ -227,8 +229,16 @@
       });
 
       loadFor(context.getSelectedParticipant(), true);
+      const pollTimer = setInterval(() => {
+        const peer = context.getSelectedParticipant();
+        const online = !!peer?.online;
+        if ((peer?.id || null) !== selectedId || online !== lastOnline) {
+          loadFor(peer, true);
+        }
+      }, 1000);
 
       return () => {
+        clearInterval(pollTimer);
         offSelection?.();
         offResponse?.();
         style.remove();
