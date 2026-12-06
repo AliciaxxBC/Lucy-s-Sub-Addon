@@ -40,7 +40,7 @@
       const feedback = make("div", "lucy-sedate-feedback");
       feedback.append(
         make("span", "lucy-sedate-feedback-label", "Blocked-action feedback"),
-        make("span", "lucy-sedate-feedback-message", "Lucy forbid that sweeite:3")
+        make("span", "lucy-sedate-feedback-message", "(lucy forbids talking sweetie:3) · (lucy forbids escaping sweetie:3) · (lucy forbids tying others sweetie:3)")
       );
 
       const controls = {};
