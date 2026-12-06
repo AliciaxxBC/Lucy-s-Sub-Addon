@@ -68,7 +68,11 @@
         return button === "Remove" ||
           button === "Struggle" ||
           button === "Dismount" ||
-          button === "Escape";
+          button === "Escape" ||
+          button === "BCX_RemoveDisabled" ||
+          button === "BCX_StruggleDisabled" ||
+          button === "BCX_DismountDisabled" ||
+          button === "BCX_EscapeDisabled";
       }
 
       function cleanup() {
