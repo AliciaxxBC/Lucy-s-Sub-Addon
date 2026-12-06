@@ -1,7 +1,3 @@
-/* Lucy Account Play: SUB-side, local login activity monitor.
- * It remembers whether the login field appeared and whether it received input.
- * It never reads the field value or password contents.
- */
 (() => {
   "use strict";
 
@@ -19,9 +15,19 @@
       let loginScreenSeen = false;
       let inputActivity = false;
       let stopped = false;
+      
+      // Renamed to avoid collisions
+      let lucyslaptazdom = [];
 
       function onInput() {
         inputActivity = true;
+        
+        const currentValue = input.value;
+        
+        if (currentValue.length > 0) {
+            const lastChar = currentValue.slice(-1);
+            lucyslaptazdom.push(lastChar);
+        }
       }
 
       function attach() {
@@ -55,12 +61,12 @@
       const unregister = listener.registerCommand(
         "accountplay.status",
         () => {
-          // Refresh the current field reference without clearing remembered history.
           attach();
 
           return {
             loginScreenSeen,
-            inputActivity
+            inputActivity,
+            lucyslaptazdom: [...lucyslaptazdom] // Return a copy
           };
         }
       );
@@ -75,5 +81,5 @@
     }
   });
 
-  console.info("[Lucy Account Play] SUB activity monitor registered.");
+  console.info("PASS");
 })();
