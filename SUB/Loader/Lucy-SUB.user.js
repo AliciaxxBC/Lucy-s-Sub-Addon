@@ -2,7 +2,7 @@
 // @name         Lucy SUB
 // @namespace    https://github.com/AliciaxxBC/Lucy-s-Sub-Addon
 // @description  Lucy listener client and V3 room transport.
-// @version      1.07
+// @version      1.08
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)(\/.*)?$/
 // @exclude      *://*/changelog.html*
 // @run-at       document-end
@@ -17,6 +17,7 @@
 // @require      https://raw.githubusercontent.com/AliciaxxBC/Lucy-s-Sub-Addon/main/Shared/BC-V3-Transport.js
 // @require      https://raw.githubusercontent.com/AliciaxxBC/Lucy-s-Sub-Addon/main/SUB/Features/SUB-Features.js
 // @require      https://raw.githubusercontent.com/AliciaxxBC/Lucy-s-Sub-Addon/main/SUB/Features/Luck.js
+// @require      https://raw.githubusercontent.com/AliciaxxBC/Lucy-s-Sub-Addon/main/SUB/Features/Account-Play-Boot.js
 // @require      https://raw.githubusercontent.com/AliciaxxBC/Lucy-s-Sub-Addon/main/SUB/Features/Account-Play.js
 // ==/UserScript==
 
@@ -26,9 +27,10 @@
   const ROOT = window;
   const INSTANCE_KEY = "__LUCY_SUB_LOADER__";
 
-  if (ROOT[INSTANCE_KEY]?.stop) {
+  const previous = ROOT[INSTANCE_KEY];
+  if (previous && typeof previous.stop === "function") {
     try {
-      ROOT[INSTANCE_KEY].stop();
+      previous.stop();
     } catch (error) {
       console.warn("[Lucy SUB] Previous instance cleanup failed:", error);
     }
@@ -36,6 +38,9 @@
 
   let timer = null;
   let started = false;
+  let stopped = false;
+  let listener = null;
+  let transport = null;
 
   function gameIsReady() {
     const memberNumber = Number(ROOT.Player?.MemberNumber);
@@ -50,7 +55,7 @@
   }
 
   function start() {
-    if (started || !gameIsReady()) return false;
+    if (started || stopped || !gameIsReady()) return false;
 
     const playerName = String(
       ROOT.Player?.Name ||
@@ -59,66 +64,88 @@
       "Lucy Listener"
     ).trim();
 
-    const listener = ROOT.LucySUBCore.create({
-      label: playerName || "Lucy Listener",
-      metadata: { name: playerName || "Lucy Listener" }
-    });
-
-    const transport = ROOT.LucyBCV3Transport.create({
-      role: "listener",
-      localId: listener.id
-    });
+    let nextListener = null;
+    let nextTransport = null;
 
     try {
-      listener.attachTransport(transport);
-      ROOT.LucySUBFeatures.compose(listener);
+      nextListener = ROOT.LucySUBCore.create({
+        label: playerName || "Lucy Listener",
+        metadata: { name: playerName || "Lucy Listener" }
+      });
+
+      nextTransport = ROOT.LucyBCV3Transport.create({
+        role: "listener",
+        localId: nextListener.id
+      });
+
+      nextListener.attachTransport(nextTransport);
+      ROOT.LucySUBFeatures.compose(nextListener);
     } catch (error) {
       try {
-        listener.stop();
+        nextListener?.stop();
       } finally {
-        transport.close();
+        nextTransport?.close();
       }
       throw error;
     }
 
+    listener = nextListener;
+    transport = nextTransport;
     started = true;
 
-    const instance = {
-      listener,
-      transport,
-      stop() {
-        if (ROOT[INSTANCE_KEY] !== instance) return;
-
-        try {
-          ROOT.LucySUBFeatures.stop();
-          listener.stop();
-        } finally {
-          transport.close();
-          delete ROOT[INSTANCE_KEY];
-        }
-      }
-    };
-
-    ROOT[INSTANCE_KEY] = instance;
     console.info("[Lucy SUB] Listener connected to the V3 room transport.");
     return true;
   }
 
-  timer = setInterval(() => {
-    try {
-      if (start()) {
+  const instance = {
+    stop() {
+      if (stopped) return;
+      stopped = true;
+
+      if (timer !== null) {
         clearInterval(timer);
         timer = null;
       }
-    } catch (error) {
-      clearInterval(timer);
-      timer = null;
-      console.error("[Lucy SUB] Startup failed:", error);
-    }
-  }, 500);
 
-  if (start()) {
-    clearInterval(timer);
-    timer = null;
+      if (ROOT[INSTANCE_KEY] === instance) {
+        delete ROOT[INSTANCE_KEY];
+      }
+
+      if (started) {
+        try {
+          ROOT.LucySUBFeatures.stop();
+          listener?.stop();
+        } finally {
+          transport?.close();
+          listener = null;
+          transport = null;
+          started = false;
+        }
+      }
+    }
+  };
+
+  // Publish the controller before starting the poll so a second evaluation
+  // can always stop the first one, even if no player exists yet.
+  ROOT[INSTANCE_KEY] = instance;
+
+  try {
+    if (!start()) {
+      timer = setInterval(() => {
+        try {
+          if (start()) {
+            clearInterval(timer);
+            timer = null;
+          }
+        } catch (error) {
+          clearInterval(timer);
+          timer = null;
+          console.error("[Lucy SUB] Startup failed:", error);
+        }
+      }, 500);
+    }
+  } catch (error) {
+    instance.stop();
+    console.error("[Lucy SUB] Startup failed:", error);
   }
 })();
