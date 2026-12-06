@@ -92,6 +92,11 @@
           !character.IsPlayer();
       }
 
+      function getDialogMenuButtons() {
+        const buttons = ROOT.DialogMenuButton;
+        return Array.isArray(buttons) ? buttons : null;
+      }
+
       function isSelfEscapeButton(button) {
         return disabledButtons.has(button) || disabledButtonNames.has(button);
       }
@@ -165,7 +170,7 @@
             return result;
           }
 
-          const buttons = ROOT.GetDialogMenuButtonArray?.();
+          const buttons = getDialogMenuButtons();
           if (!Array.isArray(buttons)) return result;
 
           for (let index = 0; index < buttons.length; index++) {
@@ -180,7 +185,7 @@
         hook("DialogMenuButtonClick", 100, (args, next) => {
           if (!blockSelfEscape) return next(args);
 
-          const buttons = ROOT.GetDialogMenuButtonArray?.();
+          const buttons = getDialogMenuButtons();
           if (!Array.isArray(buttons) || typeof ROOT.MouseIn !== "function") {
             return next(args);
           }
