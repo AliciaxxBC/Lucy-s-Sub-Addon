@@ -27,6 +27,7 @@
       let blockSelfEscape = false;
       let blockTyingOthers = false;
       let blockCommunication = false;
+      let sendingFeedback = false;
       let closed = false;
       let unregisterCommand = null;
       let statusCallbacks = null;
@@ -35,17 +36,44 @@
       let hadPreviousStatusCallback = false;
       let sedateStatusCallback = null;
 
-      const feedbackText = "Lucy forbid that sweeite:3";
       const hookRemovers = [];
+      const disabledButtons = new Map([
+        ["Remove", "Lucy_RemoveDisabled"],
+        ["Struggle", "Lucy_StruggleDisabled"],
+        ["Dismount", "Lucy_DismountDisabled"],
+        ["Escape", "Lucy_EscapeDisabled"]
+      ]);
+      const disabledButtonNames = new Set([
+        ...disabledButtons.values(),
+        "BCX_RemoveDisabled",
+        "BCX_StruggleDisabled",
+        "BCX_DismountDisabled",
+        "BCX_EscapeDisabled"
+      ]);
+      const disabledImageRedirects = new Map([
+        ["Icons/Lucy_Remove.png", "Icons/Remove.png"],
+        ["Icons/Lucy_Struggle.png", "Icons/Struggle.png"],
+        ["Icons/Lucy_Dismount.png", "Icons/Dismount.png"],
+        ["Icons/Lucy_Escape.png", "Icons/Escape.png"]
+      ]);
 
-      function notify() {
+      function notify(action) {
+        const message = `(lucy forbids ${action} sweetie:3)`;
         try {
-          if (typeof ROOT.ChatRoomSendLocal === "function") {
-            ROOT.ChatRoomSendLocal(feedbackText);
+          if (typeof ROOT.ChatRoomSendEmote === "function") {
+            sendingFeedback = true;
+            try {
+              ROOT.ChatRoomSendEmote(message);
+            } finally {
+              sendingFeedback = false;
+            }
+          } else if (typeof ROOT.ChatRoomSendLocal === "function") {
+            ROOT.ChatRoomSendLocal(message);
           } else {
-            console.info("[Lucy Sedate]", feedbackText);
+            console.info("[Lucy Sedate]", message);
           }
         } catch (error) {
+          sendingFeedback = false;
           console.warn("[Lucy Sedate] Could not display blocked-action feedback:", error);
         }
       }
@@ -65,14 +93,7 @@
       }
 
       function isSelfEscapeButton(button) {
-        return button === "Remove" ||
-          button === "Struggle" ||
-          button === "Dismount" ||
-          button === "Escape" ||
-          button === "BCX_RemoveDisabled" ||
-          button === "BCX_StruggleDisabled" ||
-          button === "BCX_DismountDisabled" ||
-          button === "BCX_EscapeDisabled";
+        return disabledButtons.has(button) || disabledButtonNames.has(button);
       }
 
       function cleanup() {
@@ -113,8 +134,49 @@
       }
 
       try {
-        // BCX-style menu hit-testing: stop self-removal and escape actions
-        // without replacing the game's button array or modifying game assets.
+        // Match BCX's disabled-button presentation: use a distinct *Disabled
+        // button name, its own tooltip text, and the normal icon as the base art.
+        hook("InterfaceTextGet", 100, (args, next) => {
+          const key = String(args[0] ?? "");
+          if (key.startsWith("DialogMenuLucy_") && key.endsWith("Disabled")) {
+            return "Usage blocked by Lucy";
+          }
+          return next(args);
+        });
+
+        hook("DrawGetImage", 100, (args, next) => {
+          const redirect = disabledImageRedirects.get(args[0]);
+          if (redirect) args[0] = redirect;
+          return next(args);
+        });
+
+        // Replace the self-removal buttons after the game builds the menu.
+        // The Disabled suffix makes the game render them in its disabled state.
+        hook("DialogMenuButtonBuild", 100, (args, next) => {
+          const result = next(args);
+          const character = args[0];
+          if (
+            !blockSelfEscape ||
+            !character ||
+            typeof character.IsPlayer !== "function" ||
+            !character.IsPlayer() ||
+            !character.FocusGroup
+          ) {
+            return result;
+          }
+
+          const buttons = ROOT.GetDialogMenuButtonArray?.();
+          if (!Array.isArray(buttons)) return result;
+
+          for (let index = 0; index < buttons.length; index++) {
+            const disabledName = disabledButtons.get(buttons[index]);
+            if (disabledName) buttons[index] = disabledName;
+          }
+          return result;
+        });
+
+        // Keep click interception as enforcement even if a menu item is invoked
+        // by a path that does not honor its disabled visual state.
         hook("DialogMenuButtonClick", 100, (args, next) => {
           if (!blockSelfEscape) return next(args);
 
@@ -128,7 +190,7 @@
               isSelfEscapeButton(buttons[index]) &&
               ROOT.MouseIn(1885 - index * 110, 15, 90, 90)
             ) {
-              notify();
+              notify("escaping");
               return true;
             }
           }
@@ -169,7 +231,7 @@
         hook("DialogMenuMapping.items.eventListeners._ClickDisabledButton", 100, (args, next) => {
           const character = ROOT.DialogMenuMapping?.items?.C;
           if (blockTyingOthers && isOtherCharacter(character)) {
-            notify();
+            notify("tying others");
           }
           return next(args);
         });
@@ -178,8 +240,8 @@
         // Lucy's hidden DOM/SUB transport uses ServerSend directly and remains
         // untouched by these user-facing send hooks.
         const blockSpeech = (args, next) => {
-          if (blockCommunication) {
-            notify();
+          if (blockCommunication && !sendingFeedback) {
+            notify("talking");
             return true;
           }
           return next(args);
