@@ -27,7 +27,6 @@
       let blockSelfEscape = false;
       let blockTyingOthers = false;
       let blockCommunication = false;
-      let sendingFeedback = false;
       let closed = false;
       let unregisterCommand = null;
       let statusCallbacks = null;
@@ -305,7 +304,7 @@
         // Lucy's hidden DOM/SUB transport uses ServerSend directly and remains
         // untouched by these user-facing send hooks.
         const blockSpeech = (args, next) => {
-          if (blockCommunication && !sendingFeedback) {
+          if (blockCommunication) {
             notify("talking");
             return true;
           }
