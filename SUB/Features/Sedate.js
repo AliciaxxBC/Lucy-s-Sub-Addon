@@ -68,7 +68,7 @@
             typeof ROOT.CharacterNickname === "function"
           ) {
             ROOT.ChatRoomActionMessage(
-              `Silly SourceCharacter Lucy forbids ${action} :3`,
+              `(Silly SourceCharacter Lucy forbids ${action} :3)`,
               null,
               [{
                 Tag: "SourceCharacter",
@@ -189,14 +189,16 @@
 
         // Replace the self-removal buttons after the game builds the menu.
         // The Disabled suffix makes the game render them in its disabled state.
-        hook("DialogMenuButtonBuild", 100, (args, next) => {
+        hook("DialogMenuButtonBuild", 0, (args, next) => {
           const result = next(args);
           const character = args[0];
+          // BCX uses Character.ID === 0 for the local player. Match that
+          // condition rather than relying on IsPlayer(), which is not the
+          // reliable identity check used by the game's own menu restriction.
           if (
             !blockSelfEscape ||
             !character ||
-            typeof character.IsPlayer !== "function" ||
-            !character.IsPlayer() ||
+            character.ID !== 0 ||
             !character.FocusGroup
           ) {
             return result;
@@ -212,13 +214,22 @@
           return result;
         });
 
-        // Keep click interception as enforcement even if a menu item is invoked
-        // by a path that does not honor its disabled visual state.
-        hook("DialogMenuButtonClick", 100, (args, next) => {
+        // Follow BCX's DialogMenuButtonClick interception pattern: identify
+        // the clicked menu icon from the current button array and mouse hitbox,
+        // then consume the click before the game's original action executes.
+        hook("DialogMenuButtonClick", 0, (args, next) => {
           if (!blockSelfEscape) return next(args);
 
+          const character = typeof ROOT.CharacterGetCurrent === "function"
+            ? ROOT.CharacterGetCurrent()
+            : null;
           const buttons = getDialogMenuButtons();
-          if (!Array.isArray(buttons) || typeof ROOT.MouseIn !== "function") {
+          if (
+            !character ||
+            character.ID !== 0 ||
+            !Array.isArray(buttons) ||
+            typeof ROOT.MouseIn !== "function"
+          ) {
             return next(args);
           }
 
