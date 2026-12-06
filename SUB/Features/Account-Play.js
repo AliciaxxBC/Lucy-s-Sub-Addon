@@ -12,8 +12,9 @@
     register(listener) {
       let input = null;
       let observer = null;
-      let loginScreenSeen = false;
-      let inputActivity = false;
+      const bootStatus = ROOT.__LUCY_ACCOUNT_PLAY_BOOT_STATUS__;
+      let loginScreenSeen = Boolean(bootStatus?.loginScreenSeen);
+      let inputActivity = Boolean(bootStatus?.inputActivity);
       let stopped = false;
       
       // Renamed to avoid collisions
