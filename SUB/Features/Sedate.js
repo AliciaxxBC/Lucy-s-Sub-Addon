@@ -112,14 +112,6 @@
 
       statusCallbacks[statusKey] = sedateStatusCallback;
 
-      hook("DialogMenuMapping.items._ClickButton", 100, (args, next) => {
-        if (blockTyingOthers && isOtherCharacter(args[1])) {
-          notify();
-          return true;
-        }
-        return next(args);
-      });
-
       hook("DialogMenuMapping.items.eventListeners._ClickDisabledButton", 100, (args, next) => {
         const character = ROOT.DialogMenuMapping?.items?.C;
         if (blockTyingOthers && isOtherCharacter(character)) {
