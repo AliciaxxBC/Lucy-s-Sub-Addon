@@ -26,7 +26,7 @@
         }
         // Bondage Club may render chat inside its main canvas. In that case
         // use the standard right-hand chat pane proportion, recalculated from viewport.
-        const split=Math.round(w*0.70);
+        const split=Math.round(w*0.50);
         return {room:{left:0,top:0,width:split,height:h},chat:{left:split,top:0,width:w-split,height:h}};
       }
       function applyLayer(node,coverage,regions){
