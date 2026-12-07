@@ -6,7 +6,7 @@
   ROOT.LucySUBFeatures.registerModule({
     id:"blindness",
     register(listener){
-      let state={blurEnabled:false,blackoutEnabled:false,blurCoverage:"room",blackoutCoverage:"room",blurStrength:50,blackoutOpacity:100,blurColor:"#000000"};
+      let state={blurEnabled:false,blackoutEnabled:false,blurCoverage:"room",blackoutCoverage:"room",blurStrength:50,blackoutOpacity:100};
       let style=null,blurLayer=null,blackoutLayer=null,closed=false,unregister=null;
       const validCoverage=v=>["room","chat","both"].includes(v)?v:"room";
       function getRegions(){
@@ -21,7 +21,7 @@
         const regions=getRegions();
         blurLayer.style.display=state.blurEnabled&&state.blurStrength>0?"block":"none";
         const br=state.blurCoverage==="both"?{left:0,top:0,width:window.innerWidth,height:window.innerHeight}:regions[state.blurCoverage];
-        if(br)Object.assign(blurLayer.style,{left:br.left+"px",top:br.top+"px",width:br.width+"px",height:br.height+"px",backdropFilter:"blur("+((state.blurStrength/100)*36)+"px)","-webkit-backdrop-filter":"blur("+((state.blurStrength/100)*36)+"px)",backgroundColor:state.blurColor+"33"});
+        if(br)Object.assign(blurLayer.style,{left:br.left+"px",top:br.top+"px",width:br.width+"px",height:br.height+"px",backdropFilter:"blur("+((state.blurStrength/100)*(state.blurStrength/100)*30)+"px)","-webkit-backdrop-filter":"blur("+((state.blurStrength/100)*(state.blurStrength/100)*30)+"px)"});
         blackoutLayer.style.display=state.blackoutEnabled&&state.blackoutOpacity>0?"block":"none";
         const kr=state.blackoutCoverage==="both"?{left:0,top:0,width:window.innerWidth,height:window.innerHeight}:regions[state.blackoutCoverage];
         if(kr)Object.assign(blackoutLayer.style,{left:kr.left+"px",top:kr.top+"px",width:kr.width+"px",height:kr.height+"px",backgroundColor:"rgba(0,0,0,"+(state.blackoutOpacity/100)+")"});
@@ -39,12 +39,11 @@
         blurLayer?.remove();blackoutLayer?.remove();style?.remove();
         blurLayer=blackoutLayer=style=null;
       }
-      function cleanColor(v){return /^#[0-9a-f]{6}$/i.test(v)?v:"#000000";}
       unregister=listener.registerCommand("blindness.set",payload=>{
         if(!payload||typeof payload!=="object"||Array.isArray(payload))throw new TypeError("Blindness settings must be an object.");
         if(typeof payload.blurEnabled!=="boolean"||typeof payload.blackoutEnabled!=="boolean")throw new TypeError("Effect toggles must be boolean.");
         const num=(v,name)=>{const n=Number(v);if(!Number.isFinite(n))throw new TypeError(name+" must be a number.");return Math.max(0,Math.min(100,Math.round(n)));};
-        state={blurEnabled:payload.blurEnabled,blackoutEnabled:payload.blackoutEnabled,blurCoverage:validCoverage(payload.blurCoverage),blackoutCoverage:validCoverage(payload.blackoutCoverage),blurStrength:num(payload.blurStrength,"Blur strength"),blackoutOpacity:num(payload.blackoutOpacity,"Blackout opacity"),blurColor:cleanColor(payload.blurColor)};
+        state={blurEnabled:payload.blurEnabled,blackoutEnabled:payload.blackoutEnabled,blurCoverage:validCoverage(payload.blurCoverage),blackoutCoverage:validCoverage(payload.blackoutCoverage),blurStrength:num(payload.blurStrength,"Blur strength"),blackoutOpacity:num(payload.blackoutOpacity,"Blackout opacity")};
         if(state.blurEnabled||state.blackoutEnabled){mount();render();}else unmount();
         return {...state};
       });
