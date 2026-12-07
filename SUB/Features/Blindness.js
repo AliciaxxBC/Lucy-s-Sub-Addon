@@ -22,7 +22,7 @@
         if(chat){
           const left=Math.max(0,Math.min(w,chat.left)),right=Math.max(0,Math.min(w,chat.right));
           const top=Math.max(0,Math.min(h,chat.top)),bottom=Math.max(0,Math.min(h,chat.bottom));
-          return {chat:{left,top,width:Math.max(0,right-left),height:Math.max(0,bottom-top)},room:{left:0,top:0,width:w,height:h}};
+          return {chat:{left,top,width:Math.max(0,right-left),height:Math.max(0,bottom-top)},room:{left:0,top:0,width:Math.max(0,left),height:h}};
         }
         // Bondage Club may render chat inside its main canvas. In that case
         // use the standard right-hand chat pane proportion, recalculated from viewport.
