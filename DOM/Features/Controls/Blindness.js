@@ -8,7 +8,7 @@
     description:"Apply persistent blur and blackout overlays to the listener's room and/or chat.",
     keywords:["blindness","blur","blackout","overlay","opacity","obscure","screen"],
     mount(context,workspace){
-      const state={blurEnabled:false,blackoutEnabled:false,blurCoverage:"room",blackoutCoverage:"room",blurStrength:50,blackoutOpacity:100,blurColor:"#000000"};
+      const state={blurEnabled:false,blackoutEnabled:false,blurCoverage:"room",blackoutCoverage:"room",blurStrength:50,blackoutOpacity:100};
       let selectedId=null,lastOnline=false;
       const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
       const root=el("div","lucy-blindness"),target=el("div","lucy-control-target","No listener selected."),status=el("p","lucy-control-state","Choose a listener.");
@@ -25,7 +25,6 @@
         .lb-choice[aria-pressed=true]{background:#512541;border-color:#ff9bcc;color:#fff}
         .lb-range{width:100%;accent-color:#e879b1}
         .lb-number{width:76px;box-sizing:border-box;background:#100c11;color:#ffe4f1;border:1px solid #68415a;border-radius:7px;padding:7px}
-        .lb-color{width:48px;height:32px;background:transparent;border:0}
         .lb-caption{font-size:11px;color:#ad98a7;line-height:1.45}
       `;
       function field(label,control){const wrap=el("div","");const l=el("div","lb-value-row");l.append(el("span","lb-heading",label),control);wrap.append(l);return wrap;}
@@ -52,8 +51,6 @@
       }
       const blur=el("section","lb-card");blur.append(el("div","lb-heading","Blur"),makeToggle("blurEnabled","Enable blur","Applies a backdrop blur to the selected area."),field("Coverage",makeCoverage("blurCoverage")),makePercent("blurStrength","Blur strength"));
       const blackout=el("section","lb-card");blackout.append(el("div","lb-heading","Blackout"),makeToggle("blackoutEnabled","Enable blackout","Adds a black overlay; percentage controls its opacity."),field("Coverage",makeCoverage("blackoutCoverage")),makePercent("blackoutOpacity","Blackout opacity"));
-      const color=el("input","lb-color");color.type="color";color.value=state.blurColor;color.addEventListener("input",()=>{state.blurColor=color.value;});color.addEventListener("change",()=>send(true));
-      blur.append(field("Blur tint colour",color));
       root.append(target,blur,blackout,status,el("p","lb-caption","Effects remain active on the listener until changed or disabled by the controller. Overlays are click-through. Room/chat bounds are detected from the game layout where possible."));
       workspace.append(style,root);
       function payload(){return {...state};}
@@ -70,10 +67,10 @@
       function load(p){
         selectedId=p?.id||null;lastOnline=!!p?.online;
         const saved=p?context.getSetting("state",null,p.id):null;
-        if(saved){Object.assign(state,{blurEnabled:saved.blurEnabled===true,blackoutEnabled:saved.blackoutEnabled===true,blurCoverage:["room","chat","both"].includes(saved.blurCoverage)?saved.blurCoverage:"room",blackoutCoverage:["room","chat","both"].includes(saved.blackoutCoverage)?saved.blackoutCoverage:"room",blurStrength:Math.max(0,Math.min(100,Number(saved.blurStrength)||0)),blackoutOpacity:Math.max(0,Math.min(100,Number(saved.blackoutOpacity)||0)),blurColor:/^#[0-9a-f]{6}$/i.test(saved.blurColor||"")?saved.blurColor:"#000000"});}
+        if(saved){Object.assign(state,{blurEnabled:saved.blurEnabled===true,blackoutEnabled:saved.blackoutEnabled===true,blurCoverage:["room","chat","both"].includes(saved.blurCoverage)?saved.blurCoverage:"room",blackoutCoverage:["room","chat","both"].includes(saved.blackoutCoverage)?saved.blackoutCoverage:"room",blurStrength:Math.max(0,Math.min(100,Number(saved.blurStrength)||0)),blackoutOpacity:Math.max(0,Math.min(100,Number(saved.blackoutOpacity)||0))});}
         for(const k of Object.keys(controls))controls[k].checked=state[k];
         const ranges=root.querySelectorAll(".lb-range");const nums=root.querySelectorAll(".lb-number");
-        ranges[0].value=String(state.blurStrength);nums[0].value=String(state.blurStrength);ranges[1].value=String(state.blackoutOpacity);nums[1].value=String(state.blackoutOpacity);color.value=state.blurColor;
+        ranges[0].value=String(state.blurStrength);nums[0].value=String(state.blurStrength);ranges[1].value=String(state.blackoutOpacity);nums[1].value=String(state.blackoutOpacity);
         for(const group of root.querySelectorAll(".lb-coverage")){const key=group===blur.querySelector(".lb-coverage")?"blurCoverage":"blackoutCoverage";for(const b of group.children)b.setAttribute("aria-pressed",String(b.textContent.toLowerCase()===state[key]));}
         update();
         if(p?.online){send(false);status.textContent=saved?"Restoring saved Blindness settings…":"Applying current Blindness settings…";}
