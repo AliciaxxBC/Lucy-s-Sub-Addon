@@ -45,14 +45,14 @@
         const number=el("input","lb-number");number.type="number";number.min="0";number.max=String(max);number.step="1";number.value=String(state[key]);number.setAttribute("aria-label",label+" percentage");head.append(number);
         const range=el("input","lb-range");range.type="range";range.min="0";range.max=String(max);range.step="1";range.value=String(state[key]);
         const set=v=>{const n=Math.max(0,Math.min(max,Math.round(Number(v)||0)));state[key]=n;range.value=String(n);number.value=String(n);};
-        range.addEventListener("input",()=>{set(range.value);send(false);});range.addEventListener("change",()=>send(true));
+        range.addEventListener("input",()=>{set(range.value);});range.addEventListener("change",()=>send(true));
         number.addEventListener("input",()=>{if(number.value!=="")set(number.value);});
         number.addEventListener("change",()=>{set(number.value);send(true);});
         wrap.append(head,range);return wrap;
       }
       const blur=el("section","lb-card");blur.append(el("div","lb-heading","Blur"),makeToggle("blurEnabled","Enable blur","Applies a backdrop blur to the selected area."),field("Coverage",makeCoverage("blurCoverage")),makePercent("blurStrength","Blur strength"));
       const blackout=el("section","lb-card");blackout.append(el("div","lb-heading","Blackout"),makeToggle("blackoutEnabled","Enable blackout","Adds a black overlay; percentage controls its opacity."),field("Coverage",makeCoverage("blackoutCoverage")),makePercent("blackoutOpacity","Blackout opacity"));
-      const color=el("input","lb-color");color.type="color";color.value=state.blurColor;color.addEventListener("input",()=>{state.blurColor=color.value;send(false);});color.addEventListener("change",()=>send(true));
+      const color=el("input","lb-color");color.type="color";color.value=state.blurColor;color.addEventListener("input",()=>{state.blurColor=color.value;});color.addEventListener("change",()=>send(true));
       blur.append(field("Blur tint colour",color));
       root.append(target,blur,blackout,status,el("p","lb-caption","Effects remain active on the listener until changed or disabled by the controller. Overlays are click-through. Room/chat bounds are detected from the game layout where possible."));
       workspace.append(style,root);
