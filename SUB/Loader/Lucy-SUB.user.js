@@ -2,7 +2,7 @@
 // @name         Lucy SUB
 // @namespace    https://github.com/AliciaxxBC/Lucy-s-Sub-Addon
 // @description  Lucy listener client and V3 room transport.
-// @version      1.17
+// @version      1.18
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)(\/.*)?$/
 // @exclude      *://*/changelog.html*
 // @run-at       document-end
@@ -18,6 +18,7 @@
 // @require      https://raw.githubusercontent.com/AliciaxxBC/Lucy-s-Sub-Addon/main/SUB/Features/SUB-Features.js
 // @require      https://raw.githubusercontent.com/AliciaxxBC/Lucy-s-Sub-Addon/main/SUB/Features/Luck.js
 // @require      https://raw.githubusercontent.com/AliciaxxBC/Lucy-s-Sub-Addon/main/SUB/Features/Sedate.js
+// @require      https://raw.githubusercontent.com/AliciaxxBC/Lucy-s-Sub-Addon/main/SUB/Features/Blindness.js
 // ==/UserScript==
 
 (() => {
