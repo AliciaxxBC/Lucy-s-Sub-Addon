@@ -16,13 +16,21 @@
       const previews={};
       const previewBase="https://raw.githubusercontent.com/AliciaxxBC/Lucy-s-Sub-Addon/main/DOM/Features/Controls/assets/";
       function refreshPreviews(){
-        const blurPx=(state.blurStrength/100)*(state.blurStrength/100)*30;
+        const subBlurPx=(state.blurStrength/100)*(state.blurStrength/100)*30;
         for(const area of ["room","chat"]){
           const preview=previews[area];
           if(!preview)continue;
           const blurApplies=state.blurEnabled&&state.blurStrength>0&&(state.blurCoverage==="both"||state.blurCoverage===area);
           const darkenApplies=state.blackoutEnabled&&state.blackoutOpacity>0&&(state.blackoutCoverage==="both"||state.blackoutCoverage===area);
-          preview.image.style.filter=blurApplies?"blur("+blurPx+"px)":"none";
+          const width=preview.card.clientWidth;
+          const height=preview.card.clientHeight;
+          const imageWidth=preview.image.naturalWidth;
+          const imageHeight=preview.image.naturalHeight;
+          const coverScale=width>0&&height>0&&imageWidth>0&&imageHeight>0
+            ?Math.max(width/imageWidth,height/imageHeight):0;
+          const previewBlurPx=subBlurPx*coverScale;
+          preview.blur.style.backdropFilter=blurApplies&&previewBlurPx>0?"blur("+previewBlurPx+"px)":"none";
+          preview.blur.style.webkitBackdropFilter=blurApplies&&previewBlurPx>0?"blur("+previewBlurPx+"px)":"none";
           preview.darken.style.opacity=darkenApplies?String(state.blackoutOpacity/100):"0";
         }
       }
@@ -41,7 +49,8 @@
         .lb-caption{font-size:11px;color:#ad98a7;line-height:1.45}
         .lb-preview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
         .lb-preview-card{position:relative;min-width:0;aspect-ratio:1.42;overflow:hidden;border:1px solid #68415a;border-radius:8px;background:#0c0b10}
-        .lb-preview-image{display:block;width:100%;height:100%;object-fit:cover;object-position:center;transition:filter .12s ease}
+        .lb-preview-image{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+        .lb-preview-blur{position:absolute;inset:0;pointer-events:none;-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0)}
         .lb-preview-darken{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .12s ease}
         .lb-preview-label{position:absolute;left:8px;top:8px;padding:4px 8px;border-radius:6px;background:rgba(16,12,17,.88);color:#fff;font-size:10px;font-weight:800;letter-spacing:.04em;pointer-events:none}
         @media(max-width:360px){.lb-preview-grid{gap:6px}.lb-preview-label{left:5px;top:5px;padding:3px 6px;font-size:9px}}
@@ -78,11 +87,13 @@
         image.src=previewBase+file;
         image.alt=area==="room"?"Room view preview":"Chat view preview";
         image.loading="lazy";
+        const blur=el("div","lb-preview-blur");
         const darken=el("div","lb-preview-darken");
         const tag=el("div","lb-preview-label",label);
-        card.append(image,darken,tag);
+        card.append(image,blur,darken,tag);
+        image.addEventListener("load",refreshPreviews,{once:true});
         previewGrid.append(card);
-        previews[area]={image,darken};
+        previews[area]={card,image,blur,darken};
       }
       previewSection.append(previewGrid,el("div","lb-caption","These previews mirror the selected listener's Room and Chat blur and blackout settings."));
       const blackout=el("section","lb-card");blackout.append(el("div","lb-heading","Blackout"),makeToggle("blackoutEnabled","Enable blackout","Adds a black overlay; percentage controls its opacity."),field("Coverage",makeCoverage("blackoutCoverage")),makePercent("blackoutOpacity","Blackout opacity"));
