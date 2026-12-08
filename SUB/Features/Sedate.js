@@ -351,9 +351,7 @@
           return next(args);
         };
 
-        function readOutgoingChatDraft(args) {
-          if (typeof args?.[0] === "string") return args[0].trim();
-
+        function readChatInputDraft() {
           const input = ROOT.document?.getElementById("InputChat");
           if (input && typeof input.value === "string") return input.value.trim();
 
@@ -368,8 +366,55 @@
           return "";
         }
 
-        // Capture the submitted chat input before the game clears it. The
-        // Words executor decides which slash commands contain spoken text.
+        function readOutgoingChatDraft(args) {
+          return readChatInputDraft() ||
+            (typeof args?.[0] === "string" ? args[0].trim() : "");
+        }
+
+        function readOutgoingWhisperDraft(args) {
+          // Whispers normally use the shared chat input. If that is not
+          // available, accept the final string argument only when more than
+          // one argument exists, avoiding accidentally counting a lone target name.
+          const inputDraft = readChatInputDraft();
+          if (inputDraft) return inputDraft;
+
+          if (Array.isArray(args) && args.length > 1) {
+            for (let index = args.length - 1; index >= 0; index--) {
+              if (typeof args[index] === "string" && args[index].trim()) {
+                return args[index].trim();
+              }
+            }
+          }
+          return "";
+        }
+
+        let lastCountedDraft = "";
+        let countDeduplicationQueued = false;
+        function countSubmittedDraft(draft) {
+          const text = typeof draft === "string" ? draft.trim() : "";
+          if (!text) return;
+
+          // A game send path can pass through both chat and whisper hooks.
+          // Deduplicate only within the current synchronous send operation.
+          if (countDeduplicationQueued && text === lastCountedDraft) return;
+
+          lastCountedDraft = text;
+          countDeduplicationQueued = true;
+          const reset = () => {
+            lastCountedDraft = "";
+            countDeduplicationQueued = false;
+          };
+          if (typeof ROOT.queueMicrotask === "function") {
+            ROOT.queueMicrotask(reset);
+          } else {
+            Promise.resolve().then(reset);
+          }
+
+          ROOT.LucyWordsCounter?.onChatSent?.(text);
+        }
+
+        // Capture submitted text before the game clears its shared chat input.
+        // The Words executor decides which slash commands contain spoken text.
         hook("ChatRoomSendChat", 100, (args, next) => {
           if (isCommunicationBlocked()) {
             notify("talking");
@@ -381,7 +426,7 @@
 
           if (draft) {
             try {
-              ROOT.LucyWordsCounter?.onChatSent?.(draft);
+              countSubmittedDraft(draft);
             } catch (error) {
               console.error("[Lucy Sedate] Word counter callback failed:", error);
             }
@@ -393,7 +438,30 @@
         hook("CommandParse", 100, blockSpeech);
         hook("ChatRoomSendAttemptEmote", 100, blockSpeech);
         hook("ChatRoomSendEmote", 100, blockSpeech);
-        hook("ChatRoomSendWhisper", 100, blockSpeech);
+
+        // Whisper is a separate game send path. Count it after a successful
+        // send too; the short synchronous deduplicator prevents double-counting
+        // if the normal chat path delegates to this hook internally.
+        hook("ChatRoomSendWhisper", 100, (args, next) => {
+          if (isCommunicationBlocked()) {
+            notify("talking");
+            return true;
+          }
+
+          const draft = readOutgoingWhisperDraft(args);
+          const result = next(args);
+
+          if (draft) {
+            try {
+              countSubmittedDraft(draft);
+            } catch (error) {
+              console.error("[Lucy Sedate] Word counter callback failed:", error);
+            }
+          }
+
+          return result;
+        });
+
         hook("ServerSendBeepMessage", 100, blockSpeech);
 
         unregisterCommand = listener.registerCommand("sedate.set", payload => {
