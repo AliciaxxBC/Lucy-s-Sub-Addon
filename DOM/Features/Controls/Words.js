@@ -59,7 +59,7 @@
       const compose = make("section", "lw-card");
       compose.append(
         make("div", "lw-heading", "Word allowance"),
-        make("p", "lw-intro", "Set how many words the listener may send in ordinary chat. Each submitted chat message is counted once. When the allowance reaches zero, Lucy automatically activates Sedate's existing Block outgoing communication restriction.")
+        make("p", "lw-intro", "Set how many words the listener may send in chat. Regular messages, whispers, and spoken /me, /action or /do text are counted once. When the allowance reaches zero, Lucy automatically activates Sedate's existing Block outgoing communication restriction.")
       );
 
       const field = make("label", "lw-field");
