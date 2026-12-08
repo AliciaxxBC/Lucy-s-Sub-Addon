@@ -12,10 +12,10 @@
     id: "type",
     title: "Type",
     description: "Send a private on-screen sentence that the listener must type repeatedly.",
-    keywords: ["type", "typing", "sentence", "repeat", "blackout", "screen", "task"],
+    keywords: ["type", "typing", "sentence", "repeat", "blackout", "screen", "task", "strict"],
 
     mount(context, workspace) {
-      const state = { text: "", repetitions: 1, blackout: false };
+      const state = { text: "", repetitions: 1, blackout: false, strict: false };
       let selectedId = null;
       let lastOnline = false;
 
@@ -59,7 +59,7 @@
       const compose = make("section", "lt-card");
       compose.append(
         make("div", "lt-heading", "Typing task"),
-        make("p", "lt-intro", "Enter the sentence exactly as you want it displayed on the listener's screen. It is checked privately by Lucy and is never sent to game chat.")
+        make("p", "lt-intro", "Enter the sentence exactly as you want it displayed. Completion is detected automatically as the listener types; the sentence is never sent to game chat.")
       );
 
       const sentenceField = make("label", "lt-field");
@@ -99,7 +99,18 @@
       blackout.type = "checkbox";
       blackoutRow.append(blackoutCopy, blackout);
 
-      compose.append(sentenceField, repeatField, blackoutRow);
+      const strictRow = make("label", "lt-toggle-row");
+      const strictCopy = make("span", "lt-toggle-copy");
+      strictCopy.append(
+        make("span", "lt-toggle-title", "Strict mode"),
+        make("span", "lt-toggle-description", "One incorrect character immediately clears the listener's entry.")
+      );
+      const strictMode = make("input", "lt-toggle");
+      strictMode.type = "checkbox";
+      strictMode.setAttribute("aria-label", "Enable strict typing mode");
+      strictRow.append(strictCopy, strictMode);
+
+      compose.append(sentenceField, repeatField, blackoutRow, strictRow);
 
       const actions = make("div", "lt-actions");
       const sendButton = make("button", "lt-button", "Send typing task");
@@ -109,7 +120,7 @@
       actions.append(sendButton, clearButton);
 
       const status = make("p", "lt-status", "Choose an online listener to begin.");
-      const note = make("p", "lt-note", "The listener sees a Lucy overlay, not a chat message. The task ends when all repetitions are completed or you clear it here. Disabling the SUB addon also removes the overlay.");
+      const note = make("p", "lt-note", "The listener sees a Lucy overlay, not a chat message. Exact matches complete automatically. In normal mode Enter clears the current entry; Strict mode clears it immediately after an incorrect character. You can also clear the whole task here.");
       shell.append(target, compose, actions, status, note);
       workspace.append(style, shell);
 
@@ -139,7 +150,13 @@
         state.text = text;
         state.repetitions = count;
         state.blackout = blackout.checked;
-        return { text, repetitions: count, blackout: state.blackout };
+        state.strict = strictMode.checked;
+        return {
+          text,
+          repetitions: count,
+          blackout: state.blackout,
+          strict: state.strict
+        };
       }
 
       function sendTask() {
