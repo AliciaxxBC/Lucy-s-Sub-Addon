@@ -20,6 +20,7 @@
       let progressFill = null;
       let input = null;
       let feedback = null;
+      let keyboardGuardAttached = false;
       let unregisterSet = null;
       let unregisterClear = null;
       let closed = false;
@@ -32,9 +33,45 @@
       };
 
       function removeOverlay() {
+        if (keyboardGuardAttached) {
+          window.removeEventListener("keydown", guardKeyboard, true);
+          keyboardGuardAttached = false;
+        }
         overlay?.remove();
         style?.remove();
         overlay = style = sentenceNode = progressNode = progressFill = input = feedback = null;
+      }
+
+      function guardKeyboard(event) {
+        if (!activeTask || !overlay) return;
+
+        // Preserve browser/OS shortcuts such as closing or refreshing the tab.
+        if (event.ctrlKey || event.metaKey || event.altKey ||
+            event.key === "F5" || event.key === "F12") return;
+
+        if (event.target === input) {
+          if (event.key === "Tab") {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            input.focus();
+            return;
+          }
+          if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            submitAnswer();
+            return;
+          }
+
+          // Do not let ordinary typing or game hotkeys escape the input.
+          // Stopping propagation does not cancel the browser's text-editing default.
+          event.stopImmediatePropagation();
+          return;
+        }
+
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        input?.focus();
       }
 
       function finishTask() {
@@ -131,22 +168,8 @@
         overlay.appendChild(panel);
         document.documentElement.append(style, overlay);
 
-        input.addEventListener("keydown", event => {
-          // Keep ordinary typing inside Lucy, while leaving browser-level
-          // shortcuts available so the page or userscript can still be closed.
-          if (event.ctrlKey || event.metaKey || event.altKey) return;
-
-          event.stopPropagation();
-          if (event.key === "Tab") {
-            event.preventDefault();
-            input.focus();
-            return;
-          }
-          if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
-            event.preventDefault();
-            submitAnswer();
-          }
-        });
+        window.addEventListener("keydown", guardKeyboard, true);
+        keyboardGuardAttached = true;
 
         overlay.addEventListener("pointerdown", event => {
           if (event.target !== input) {
