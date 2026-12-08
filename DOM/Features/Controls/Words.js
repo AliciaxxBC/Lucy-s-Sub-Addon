@@ -99,7 +99,7 @@
       actions.append(setButton, clearButton);
 
       const status = make("p", "lw-status", "Choose an online listener to begin.");
-      const note = make("p", "lw-note", "Only ordinary submitted chat text is counted; Lucy's hidden control traffic is not. A manual Sedate communication lock remains independent and is not removed when the word counter is cleared.");
+      const note = make("p", "lw-note", "Regular chat, whisper text and spoken /me, /action or /do text are counted; utility commands and Lucy's hidden control traffic are not. A manual Sedate communication lock remains independent and is not removed when the word counter is cleared.");
       shell.append(target, compose, actions, status, note);
       workspace.append(style, shell);
 
