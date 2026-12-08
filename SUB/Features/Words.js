@@ -1,0 +1,120 @@
+/* Lucy Words executor: count outgoing chat words and coordinate Sedate's communication lock. */
+(() => {
+  "use strict";
+
+  const ROOT = window;
+  if (!ROOT.LucySUBFeatures) {
+    console.error("[Lucy Words] SUB feature composer is not loaded.");
+    return;
+  }
+
+  ROOT.LucySUBFeatures.registerModule({
+    id: "words",
+
+    register(listener) {
+      const sedate = ROOT.LucySedateIntegration;
+      if (!sedate || typeof sedate.setWordsLock !== "function") {
+        throw new Error("Lucy Sedate must be installed before the Words executor.");
+      }
+
+      let enabled = false;
+      let total = 0;
+      let remaining = 0;
+      let controllerId = null;
+      let closed = false;
+
+      function snapshot() {
+        return {
+          enabled,
+          total,
+          remaining,
+          locked: enabled && remaining === 0
+        };
+      }
+
+      function applyLock() {
+        const locked = enabled && remaining === 0;
+        sedate.setWordsLock(locked);
+        return locked;
+      }
+
+      function publishStatus() {
+        if (!controllerId || closed) return false;
+        try {
+          return listener.announce({ words: snapshot() }, controllerId);
+        } catch (error) {
+          console.warn("[Lucy Words] Could not publish word count:", error);
+          return false;
+        }
+      }
+
+      function setAllowance(payload, context) {
+        if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+          throw new TypeError("Word allowance must be an object.");
+        }
+
+        const limit = Number(payload.limit);
+        if (!Number.isSafeInteger(limit) || limit < 0 || limit > 1000000) {
+          throw new RangeError("Word allowance must be a whole number from 0 to 1,000,000.");
+        }
+
+        enabled = true;
+        total = limit;
+        remaining = limit;
+        controllerId = String(context.controllerId);
+
+        const locked = applyLock();
+        publishStatus();
+
+        return { ...snapshot(), locked };
+      }
+
+      function clearAllowance(payload, context) {
+        controllerId = String(context.controllerId);
+        enabled = false;
+        total = 0;
+        remaining = 0;
+        applyLock();
+        publishStatus();
+        return snapshot();
+      }
+
+      function onChatSent(message) {
+        if (!enabled || remaining <= 0 || closed) return;
+
+        const text = typeof message === "string" ? message.trim() : "";
+        if (!text || text.startsWith("/")) return;
+
+        // Count whitespace-separated words once per submitted chat message.
+        // This runs only after ChatRoomSendChat has passed Sedate's block hook.
+        const wordCount = text.split(/\s+/u).length;
+        if (wordCount <= 0) return;
+
+        remaining = Math.max(0, remaining - wordCount);
+        applyLock();
+        publishStatus();
+      }
+
+      const counterApi = Object.freeze({ onChatSent });
+      ROOT.LucyWordsCounter = counterApi;
+
+      const unregisterSet = listener.registerCommand("words.set", setAllowance);
+      const unregisterClear = listener.registerCommand("words.clear", clearAllowance);
+
+      return () => {
+        closed = true;
+        enabled = false;
+        total = 0;
+        remaining = 0;
+        if (ROOT.LucyWordsCounter === counterApi) delete ROOT.LucyWordsCounter;
+        // Sedate's own cleanup resets the shared automatic lock when the
+        // listener addon is stopped; this is also safe for isolated removal.
+        ROOT.LucySedateIntegration?.setWordsLock(false);
+        unregisterSet?.();
+        unregisterClear?.();
+      };
+    }
+  });
+
+  console.info("[Lucy Words] SUB executor registered.");
+})();
