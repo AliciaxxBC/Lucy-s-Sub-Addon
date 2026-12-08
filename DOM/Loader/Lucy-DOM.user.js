@@ -2,7 +2,7 @@
 // @name         Lucy DOM
 // @namespace    https://github.com/AliciaxxBC/Lucy-s-Sub-Addon
 // @description  Lucy controller interface and V3 room transport.
-// @version      1.21
+// @version      1.22
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R.*/
 // @exclude      *://*/changelog.html*
 // @run-at       document-end
