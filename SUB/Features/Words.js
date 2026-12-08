@@ -32,6 +32,21 @@
         };
       }
 
+      const whitespaceCharacter = /\s/u;
+      function countWords(text) {
+        let count = 0;
+        let insideWord = false;
+        for (const character of text) {
+          if (whitespaceCharacter.test(character)) {
+            insideWord = false;
+          } else if (!insideWord) {
+            count += 1;
+            insideWord = true;
+          }
+        }
+        return count;
+      }
+
       function applyLock() {
         const locked = enabled && remaining === 0;
         sedate.setWordsLock(locked);
@@ -101,7 +116,7 @@
 
         // Count whitespace-separated words once per submitted chat message.
         // This runs only after ChatRoomSendChat has passed Sedate's block hook.
-        const wordCount = text.split(/\s+/u).length;
+        const wordCount = countWords(text);
         if (wordCount <= 0) return;
 
         remaining = Math.max(0, remaining - wordCount);
