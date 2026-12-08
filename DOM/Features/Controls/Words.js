@@ -147,6 +147,17 @@
       function renderPeer(peer) {
         const snapshot = peer?.metadata?.words || null;
         renderWords(snapshot);
+
+        if (snapshot?.enabled === true) {
+          const remaining = Number.isSafeInteger(snapshot.remaining)
+            ? Math.max(0, snapshot.remaining)
+            : 0;
+          status.textContent = remaining === 0 || snapshot.locked === true
+            ? "Word allowance exhausted. Sedate's automatic communication lock is active."
+            : remaining + " words remaining.";
+        } else {
+          status.textContent = "No active word allowance.";
+        }
       }
 
       function loadFor(peer) {
@@ -162,7 +173,9 @@
           status.textContent = "Choose a listener to configure Words.";
         } else if (peer.online) {
           status.textContent = currentWords?.enabled
-            ? "Word allowance is active for this listener."
+            ? (currentWords.locked || currentWords.remaining === 0
+              ? "Word allowance exhausted. Sedate's automatic communication lock is active."
+              : currentWords.remaining + " words remaining.")
             : "Ready to set a word allowance.";
         } else {
           status.textContent = "Listener is offline.";
