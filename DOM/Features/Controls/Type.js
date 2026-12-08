@@ -129,7 +129,7 @@
       }
 
       function readForm() {
-        const text = String(sentence.value || "").trim();
+        const text = String(sentence.value || "").replace(/\s+/g, " ").trim();
         const rawCount = Number(repetitions.value);
         const count = Number.isFinite(rawCount)
           ? Math.max(1, Math.min(100, Math.round(rawCount)))
