@@ -22,6 +22,7 @@
       let remaining = 0;
       let controllerId = null;
       let closed = false;
+      let exhaustionAnnounced = false;
 
       function snapshot() {
         return {
@@ -53,6 +54,47 @@
         return locked;
       }
 
+      function notifyExhausted() {
+        if (exhaustionAnnounced) return false;
+        if (
+          typeof ROOT.ServerSend !== "function" ||
+          !ROOT.Player ||
+          typeof ROOT.Player.MemberNumber !== "number"
+        ) {
+          return false;
+        }
+
+        const playerName = typeof ROOT.CharacterNickname === "function"
+          ? ROOT.CharacterNickname(ROOT.Player)
+          : String(ROOT.Player.Name || ROOT.Player.Nickname || "Listener");
+
+        try {
+          // Reuse Sedate's BCX-style Action message format. Type "Action"
+          // makes the game display this as a parenthesised room action.
+          ROOT.ServerSend("ChatRoomChat", {
+            Content: "BCX_PLAYER_CUSTOM_DIALOG",
+            Type: "Action",
+            Target: undefined,
+            Dictionary: [
+              {
+                Tag: 'MISSING TEXT IN "Interface.csv": BCX_PLAYER_CUSTOM_DIALOG',
+                Text: "SourceCharacter Has Ran Out Of Words"
+              },
+              {
+                Tag: "SourceCharacter",
+                MemberNumber: ROOT.Player.MemberNumber,
+                Text: playerName
+              }
+            ]
+          });
+          exhaustionAnnounced = true;
+          return true;
+        } catch (error) {
+          console.warn("[Lucy Words] Could not announce word exhaustion:", error);
+          return false;
+        }
+      }
+
       function publishStatus() {
         if (!controllerId || closed) return false;
         try {
@@ -77,8 +119,10 @@
         total = limit;
         remaining = limit;
         controllerId = String(context.controllerId);
+        exhaustionAnnounced = false;
 
         const locked = applyLock();
+        if (locked) notifyExhausted();
         publishStatus();
 
         return { ...snapshot(), locked };
@@ -89,6 +133,7 @@
         enabled = false;
         total = 0;
         remaining = 0;
+        exhaustionAnnounced = false;
         applyLock();
         publishStatus();
         return snapshot();
@@ -119,8 +164,14 @@
         const wordCount = countWords(text);
         if (wordCount <= 0) return;
 
+        const previousRemaining = remaining;
         remaining = Math.max(0, remaining - wordCount);
-        applyLock();
+        const locked = applyLock();
+
+        if (previousRemaining > 0 && remaining === 0) {
+          notifyExhausted();
+        }
+
         publishStatus();
       }
 
@@ -135,6 +186,7 @@
         enabled = false;
         total = 0;
         remaining = 0;
+        exhaustionAnnounced = false;
         if (ROOT.LucyWordsCounter === counterApi) delete ROOT.LucyWordsCounter;
         // Sedate's own cleanup resets the shared automatic lock when the
         // listener addon is stopped; this is also safe for isolated removal.
