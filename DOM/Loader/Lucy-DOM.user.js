@@ -2,7 +2,7 @@
 // @name         Lucy DOM
 // @namespace    https://github.com/AliciaxxBC/Lucy-s-Sub-Addon
 // @description  Lucy controller interface and V3 room transport.
-// @version      1.17
+// @version      1.18
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R.*/
 // @exclude      *://*/changelog.html*
 // @run-at       document-end
@@ -20,6 +20,7 @@
 // @require      https://raw.githubusercontent.com/AliciaxxBC/Lucy-s-Sub-Addon/main/DOM/Features/Controls/Luck.js
 // @require      https://raw.githubusercontent.com/AliciaxxBC/Lucy-s-Sub-Addon/main/DOM/Features/Controls/Sedate.js
 // @require      https://raw.githubusercontent.com/AliciaxxBC/Lucy-s-Sub-Addon/main/DOM/Features/Controls/Blindness.js
+// @require      https://raw.githubusercontent.com/AliciaxxBC/Lucy-s-Sub-Addon/main/DOM/Features/Controls/Type.js
 // ==/UserScript==
 
 (() => {
