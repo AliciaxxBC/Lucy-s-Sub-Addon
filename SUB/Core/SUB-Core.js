@@ -379,13 +379,29 @@
       return commands.delete(String(name));
     }
 
-    function announce() {
+    function announce(extraMetadata = {}, targetControllerId = null) {
+      if (
+        !extraMetadata ||
+        typeof extraMetadata !== "object" ||
+        Array.isArray(extraMetadata)
+      ) {
+        throw new TypeError("Presence metadata must be an object.");
+      }
+
+      let target = null;
+      if (targetControllerId !== null && targetControllerId !== undefined) {
+        target = String(targetControllerId).trim();
+        if (!target || !controllers.has(target)) return false;
+      }
+
       return send({
         kind: "presence",
+        ...(target ? { to: target } : {}),
         label: options.label || "Lucy Listener",
         metadata: {
           role: "listener",
-          ...(options.metadata || {})
+          ...(options.metadata || {}),
+          ...extraMetadata
         }
       });
     }
