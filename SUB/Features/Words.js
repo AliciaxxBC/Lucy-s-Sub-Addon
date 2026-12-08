@@ -82,8 +82,22 @@
       function onChatSent(message) {
         if (!enabled || remaining <= 0 || closed) return;
 
-        const text = typeof message === "string" ? message.trim() : "";
-        if (!text || text.startsWith("/")) return;
+        const rawText = typeof message === "string" ? message.trim() : "";
+        if (!rawText) return;
+
+        // Chat text, whisper text, and the spoken body of /me, /action and /do
+        // all count. Other slash commands are controls rather than spoken words.
+        const lower = rawText.toLowerCase();
+        let text = rawText;
+        if (lower.startsWith("/me ") || lower.startsWith("/action ") || lower.startsWith("/do ")) {
+          text = rawText.slice(rawText.indexOf(" ") + 1).trim();
+        } else if (rawText.startsWith("/")) {
+          return;
+        } else if (rawText.startsWith("*")) {
+          text = rawText.replace(/^\*+\s*/, "").trim();
+        }
+
+        if (!text) return;
 
         // Count whitespace-separated words once per submitted chat message.
         // This runs only after ChatRoomSendChat has passed Sedate's block hook.
