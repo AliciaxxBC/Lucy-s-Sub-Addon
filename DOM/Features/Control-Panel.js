@@ -37,6 +37,7 @@
       getSelectedParticipant:selected,getParticipants:()=>featureApi.getParticipants(),
       sendCommand:(command,payload,participantId)=>featureApi.sendCommand(command,payload,participantId),
       onResponse:fn=>featureApi.onResponse(fn),onSelectionChange:fn=>featureApi.onSelectionChange(fn),
+      onParticipantStatus:fn=>featureApi.onParticipantStatus(fn),
       getSetting:(key,fallback,id)=>featureApi.getSetting(key,fallback,id),
       setSetting:(key,value,id)=>featureApi.setSetting(key,value,id),
       setStatus:message=>featureApi.setStatus(message)
