@@ -59,7 +59,7 @@
           if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
             event.preventDefault();
             event.stopImmediatePropagation();
-            submitAnswer();
+            handleEnter();
             return;
           }
 
@@ -87,16 +87,8 @@
           ((activeTask.completed / activeTask.repetitions) * 100) + "%";
       }
 
-      function submitAnswer() {
+      function completeEntry() {
         if (!activeTask || !input) return;
-
-        const answer = String(input.value || "").trim();
-        if (answer !== activeTask.text) {
-          feedback.textContent = "Not quite — try again.";
-          feedback.classList.add("lt-feedback-error");
-          input.focus();
-          return;
-        }
 
         activeTask.completed += 1;
         if (activeTask.completed >= activeTask.repetitions) {
@@ -105,9 +97,46 @@
         }
 
         input.value = "";
-        feedback.textContent = "That's it. Keep going.";
+        feedback.textContent = "Correct! Keep going with the next repetition.";
         feedback.classList.remove("lt-feedback-error");
         updateProgress();
+        input.focus();
+      }
+
+      function handleInput() {
+        if (!activeTask || !input) return;
+
+        const value = input.value;
+
+        if (activeTask.strict && !activeTask.text.startsWith(value)) {
+          input.value = "";
+          feedback.textContent = "Incorrect character — your entry was cleared. Start again.";
+          feedback.classList.add("lt-feedback-error");
+          input.focus();
+          return;
+        }
+
+        if (value === activeTask.text) {
+          completeEntry();
+          return;
+        }
+
+        feedback.classList.remove("lt-feedback-error");
+        if (activeTask.strict) {
+          feedback.textContent = "Good — keep matching the sentence exactly.";
+        } else {
+          feedback.textContent = "Keep typing. Your entry completes automatically when it matches.";
+        }
+      }
+
+      function handleEnter() {
+        if (!activeTask || !input) return;
+
+        // Enter always clears an unfinished entry, regardless of whether it
+        // was correct so far. Completed repetitions are handled by input.
+        input.value = "";
+        feedback.textContent = "Entry cleared. Start again.";
+        feedback.classList.remove("lt-feedback-error");
         input.focus();
       }
 
@@ -142,7 +171,9 @@
         const panel = make("section", "lt-panel");
         const bubble = make("div", "lt-bubble", "Lucy · Typing task");
         const title = make("h1", "lt-title", "Type this sentence");
-        const description = make("p", "lt-description", "Enter the sentence exactly as it appears below, then press Enter.");
+        const description = make("p", "lt-description", activeTask.strict
+          ? "Every character must match in order. One incorrect character clears your entry immediately."
+          : "Type the sentence as shown. It completes automatically when it matches; press Enter to clear an unfinished entry.");
         sentenceNode = make("div", "lt-prompt", activeTask.text);
 
         input = make("input", "lt-input");
@@ -171,6 +202,12 @@
         window.addEventListener("keydown", guardKeyboard, true);
         keyboardGuardAttached = true;
 
+        input.addEventListener("input", event => {
+          // A single input-event check is lightweight and avoids polling.
+          if (!event.isComposing) handleInput();
+        });
+        input.addEventListener("compositionend", handleInput);
+
         overlay.addEventListener("pointerdown", event => {
           if (event.target !== input) {
             event.preventDefault();
@@ -198,11 +235,15 @@
         if (typeof payload.blackout !== "boolean") {
           throw new TypeError("Blackout must be a boolean.");
         }
+        if (payload.strict !== undefined && typeof payload.strict !== "boolean") {
+          throw new TypeError("Strict mode must be a boolean.");
+        }
 
         activeTask = {
           text,
           repetitions,
           blackout: payload.blackout,
+          strict: payload.strict === true,
           completed: 0
         };
 
@@ -210,7 +251,8 @@
         return {
           active: true,
           repetitions: activeTask.repetitions,
-          blackout: activeTask.blackout
+          blackout: activeTask.blackout,
+          strict: activeTask.strict
         };
       }
 
