@@ -223,12 +223,6 @@
       clearButton.addEventListener("click", clearAllowance);
 
       const offSelection = context.onSelectionChange(loadFor);
-      const offStatus = context.onParticipantStatus(peer => {
-        if (String(peer.id) !== String(selectedId)) return;
-        selectedOnline = !!peer.online;
-        renderPeer(peer);
-        updateButtons();
-      });
       const offResponse = context.onResponse(message => {
         if (String(message.from) !== String(selectedId)) return;
         if (message.command === "words.set" || message.command === "words.clear") {
@@ -248,9 +242,28 @@
 
       loadFor(context.getSelectedParticipant());
 
+      // Match the established controls' lightweight fallback refresh. This
+      // uses only the stable context API, so Words still mounts with an older
+      // cached Control-Panel.js. It also picks up changing word metadata.
+      const refreshTimer = setInterval(() => {
+        const peer = context.getSelectedParticipant();
+        const peerId = peer?.id || null;
+        const online = !!peer?.online;
+
+        if (peerId !== selectedId || online !== selectedOnline) {
+          loadFor(peer);
+          return;
+        }
+
+        if (peer) {
+          renderPeer(peer);
+          updateButtons();
+        }
+      }, 1000);
+
       return () => {
+        clearInterval(refreshTimer);
         offSelection?.();
-        offStatus?.();
         offResponse?.();
         style.remove();
       };
