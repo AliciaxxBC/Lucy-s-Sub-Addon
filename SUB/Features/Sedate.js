@@ -27,6 +27,7 @@
       let blockSelfEscape = false;
       let blockTyingOthers = false;
       let blockCommunication = false;
+      let wordsCommunicationLock = false;
       let closed = false;
       let unregisterCommand = null;
       let statusCallbacks = null;
@@ -36,6 +37,20 @@
       let sedateStatusCallback = null;
 
       const hookRemovers = [];
+
+      function isCommunicationBlocked() {
+        return blockCommunication || wordsCommunicationLock;
+      }
+
+      const integration = Object.freeze({
+        setWordsLock(enabled) {
+          wordsCommunicationLock = enabled === true;
+          return isCommunicationBlocked();
+        },
+        isCommunicationBlocked
+      });
+      ROOT.LucySedateIntegration = integration;
+
       const disabledButtons = new Map([
         ["Remove", "Lucy_RemoveDisabled"],
         ["Struggle", "Lucy_StruggleDisabled"],
@@ -149,6 +164,11 @@
         blockSelfEscape = false;
         blockTyingOthers = false;
         blockCommunication = false;
+        wordsCommunicationLock = false;
+
+        if (ROOT.LucySedateIntegration === integration) {
+          delete ROOT.LucySedateIntegration;
+        }
 
         unregisterCommand?.();
 
@@ -324,14 +344,52 @@
         // Lucy's hidden DOM/SUB transport uses ServerSend directly and remains
         // untouched by these user-facing send hooks.
         const blockSpeech = (args, next) => {
-          if (blockCommunication) {
+          if (isCommunicationBlocked()) {
             notify("talking");
             return true;
           }
           return next(args);
         };
 
-        hook("ChatRoomSendChat", 100, blockSpeech);
+        function readOutgoingChatDraft(args) {
+          if (typeof args?.[0] === "string") return args[0].trim();
+
+          const input = ROOT.document?.getElementById("InputChat");
+          if (input && typeof input.value === "string") return input.value.trim();
+
+          if (typeof ROOT.ElementValue === "function") {
+            try {
+              const value = ROOT.ElementValue("InputChat");
+              return typeof value === "string" ? value.trim() : "";
+            } catch {
+              return "";
+            }
+          }
+          return "";
+        }
+
+        // Count only ordinary submitted chat text. Capture it before the game
+        // clears InputChat, then decrement after the game's send handler runs.
+        hook("ChatRoomSendChat", 100, (args, next) => {
+          if (isCommunicationBlocked()) {
+            notify("talking");
+            return true;
+          }
+
+          const draft = readOutgoingChatDraft(args);
+          const result = next(args);
+
+          if (draft && !draft.startsWith("/")) {
+            try {
+              ROOT.LucyWordsCounter?.onChatSent?.(draft);
+            } catch (error) {
+              console.error("[Lucy Sedate] Word counter callback failed:", error);
+            }
+          }
+
+          return result;
+        });
+
         hook("CommandParse", 100, blockSpeech);
         hook("ChatRoomSendAttemptEmote", 100, blockSpeech);
         hook("ChatRoomSendEmote", 100, blockSpeech);
