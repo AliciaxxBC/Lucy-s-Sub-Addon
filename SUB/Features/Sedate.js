@@ -368,8 +368,8 @@
           return "";
         }
 
-        // Count only ordinary submitted chat text. Capture it before the game
-        // clears InputChat, then decrement after the game's send handler runs.
+        // Capture the submitted chat input before the game clears it. The
+        // Words executor decides which slash commands contain spoken text.
         hook("ChatRoomSendChat", 100, (args, next) => {
           if (isCommunicationBlocked()) {
             notify("talking");
@@ -379,7 +379,7 @@
           const draft = readOutgoingChatDraft(args);
           const result = next(args);
 
-          if (draft && !draft.startsWith("/")) {
+          if (draft) {
             try {
               ROOT.LucyWordsCounter?.onChatSent?.(draft);
             } catch (error) {
