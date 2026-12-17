@@ -121,7 +121,7 @@
         ".lto-range{width:100%;accent-color:#e879b1}",
         ".lto-value-row{display:flex;align-items:center;justify-content:space-between;gap:8px}",
         ".lto-value{font-size:10px;color:#ffb5d8;font-variant-numeric:tabular-nums}",
-        ".lto-preview{position:relative;width:100%;aspect-ratio:16/9;max-height:210px;overflow:hidden;background:#000;border:1px solid #68415a;border-radius:8px}",
+        ".lto-preview{position:relative;width:100%;max-width:373px;aspect-ratio:16/9;margin-inline:auto;overflow:hidden;background:#000;border:1px solid #68415a;border-radius:8px}",
         ".lto-preview-text{position:absolute;max-width:90%;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.2;font-weight:600;pointer-events:none;user-select:none}",
         ".lto-toggle-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 11px;background:#211421;border:1px solid #63334f;border-radius:8px}",
         ".lto-toggle-copy{display:grid;gap:3px}",
