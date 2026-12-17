@@ -2,8 +2,8 @@
 // @name         Lucy SUB
 // @namespace    https://github.com/AliciaxxBC/Lucy-s-Sub-Addon
 // @description  Lucy listener client and V3 room transport.
-// @version      1.27
-// @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)(\/.*)?$/
+// @version      1.28.0
+// @include      /^https:\/\/(?:[a-z0-9-]+\.)*(?:bondageprojects\.elementfx\.com|bondage-europe\.com|bondageeurope\.com|bondageprojects\.com|bondage-asia\.com)(?:\/.*)?$/
 // @exclude      *://*/changelog.html*
 // @run-at       document-end
 // @inject-into  page
@@ -13,6 +13,8 @@
 // @homepageURL  https://github.com/AliciaxxBC/Lucy-s-Sub-Addon
 // @downloadURL  https://raw.githubusercontent.com/AliciaxxBC/Lucy-s-Sub-Addon/main/SUB/Loader/Lucy-SUB.user.js
 // @updateURL    https://raw.githubusercontent.com/AliciaxxBC/Lucy-s-Sub-Addon/main/SUB/Loader/Lucy-SUB.user.js
+// @require      https://cdn.jsdelivr.net/npm/bondage-club-mod-sdk@1.2.0/dist/bcmodsdk.js
+// @require      https://raw.githubusercontent.com/AliciaxxBC/Lucy-s-Sub-Addon/main/Shared/Lucy-Mod-SDK.js
 // @require      https://raw.githubusercontent.com/AliciaxxBC/Lucy-s-Sub-Addon/main/SUB/Core/SUB-Core.js
 // @require      https://raw.githubusercontent.com/AliciaxxBC/Lucy-s-Sub-Addon/main/Shared/BC-V3-Transport.js
 // @require      https://raw.githubusercontent.com/AliciaxxBC/Lucy-s-Sub-Addon/main/SUB/Features/SUB-Features.js
@@ -53,7 +55,8 @@
       typeof ROOT.ChatRoomMessage === "function" &&
       ROOT.LucySUBCore &&
       ROOT.LucySUBFeatures &&
-      ROOT.LucyBCV3Transport;
+      ROOT.LucyBCV3Transport &&
+      ROOT.LucyModSDK?.api;
   }
 
   function start() {

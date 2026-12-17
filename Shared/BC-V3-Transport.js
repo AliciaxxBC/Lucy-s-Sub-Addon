@@ -42,107 +42,77 @@
   function getBus() {
     const existing = ROOT[BUS_KEY];
 
-    if (
-      existing &&
-      typeof existing.subscribe === "function"
-    ) {
+    if (existing && typeof existing.subscribe === "function") {
       return existing;
     }
 
     if (typeof ROOT.ChatRoomMessage !== "function") {
       throw new Error(
         "[Lucy V3 Transport] ChatRoomMessage is unavailable. " +
-        "Load this script after entering a chat room."
+        "Load this script after the game has initialized."
+      );
+    }
+
+    const modApi = ROOT.LucyModSDK?.api;
+    if (!modApi || typeof modApi.hookFunction !== "function") {
+      throw new Error(
+        "[Lucy V3 Transport] Lucy Mod SDK is unavailable; " +
+        "the incoming-message hook cannot be installed."
       );
     }
 
     const listeners = new Set();
 
-    const original = ROOT.ChatRoomMessage;
-
-    let wrapper = null;
-
     function dispatch(data) {
       if (!data || typeof data !== "object") return;
-
-      if (data.Content !== V3_CONTENT) return;
-      if (data.Type !== V3_TYPE) return;
+      if (data.Content !== V3_CONTENT || data.Type !== V3_TYPE) return;
 
       const dictionary = data.Dictionary;
-
-      if (!dictionary || dictionary.protocol !== V3_PROTOCOL) {
-        return;
-      }
+      if (!dictionary || dictionary.protocol !== V3_PROTOCOL) return;
 
       const message = dictionary.message;
-
       if (!message || typeof message !== "object") return;
 
       const sender = Number(data.Sender);
-
-      if (!Number.isSafeInteger(sender) || sender <= 0) {
-        return;
-      }
+      if (!Number.isSafeInteger(sender) || sender <= 0) return;
 
       const type = String(dictionary.type || "");
-
       if (
         type !== "hello" &&
         type !== "goodbye" &&
         type !== "command" &&
         type !== "response"
-      ) {
-        return;
-      }
+      ) return;
 
       for (const listener of [...listeners]) {
         try {
-          listener({
-            type,
-            message,
-            sender
-          });
+          listener({ type, message, sender });
         } catch (error) {
-          console.error(
-            "[Lucy V3 Transport] Incoming listener failed:",
-            error
-          );
+          console.error("[Lucy V3 Transport] Incoming listener failed:", error);
         }
       }
     }
 
-    wrapper = function (...args) {
-      const result = original.apply(this, args);
+    const removeHook = modApi.hookFunction("ChatRoomMessage", 100, (args, next) => {
+      const result = next(args);
 
-      // The first argument is the normal BC message object.
-      // Checking the remaining arguments also tolerates wrappers
-      // that forward additional parameters.
       for (const arg of args) {
-        if (
-          arg &&
-          typeof arg === "object" &&
-          arg.Content === V3_CONTENT
-        ) {
+        if (arg && typeof arg === "object" && arg.Content === V3_CONTENT) {
           dispatch(arg);
           break;
         }
       }
 
       return result;
-    };
-
-    ROOT.ChatRoomMessage = wrapper;
+    });
 
     const bus = {
       subscribe(listener) {
         if (typeof listener !== "function") {
-          throw new TypeError(
-            "Lucy V3 Transport listener must be a function."
-          );
+          throw new TypeError("Lucy V3 Transport listener must be a function.");
         }
 
         listeners.add(listener);
-
         let subscribed = true;
 
         return () => {
@@ -151,12 +121,12 @@
           subscribed = false;
           listeners.delete(listener);
 
-          if (
-            listeners.size === 0 &&
-            ROOT.ChatRoomMessage === wrapper
-          ) {
-            ROOT.ChatRoomMessage = original;
-            delete ROOT[BUS_KEY];
+          if (listeners.size === 0 && ROOT[BUS_KEY] === bus) {
+            try {
+              removeHook();
+            } finally {
+              delete ROOT[BUS_KEY];
+            }
           }
 
           return true;
@@ -169,7 +139,6 @@
     };
 
     ROOT[BUS_KEY] = bus;
-
     return bus;
   }
 

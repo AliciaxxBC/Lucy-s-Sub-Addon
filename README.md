@@ -1,55 +1,56 @@
-# Lucy Project
+# Lucy's SUB Addon
 
-Lucy is split into two independently loaded clients:
+Lucy is a Bondage Club addon with two cooperating userscripts:
 
-- **DOM**: controller interface, participant selection, settings and commands.
-- **SUB**: listener runtime and command handlers.
-- **Shared**: transport adapter used by both clients.
+- **Lucy DOM** is the controller window. It discovers Lucy SUB clients, lets you select a listener, and provides the feature controls.
+- **Lucy SUB** is the listener runtime. It receives controller commands and applies the requested features on that player's client.
 
-The DOM and SUB folders are source separation, not separate Git repositories. Each Violentmonkey loader must include only its own client files and the shared transport.
+The clients communicate through Lucy's V3 hidden-room-message adapter. The SUB userscript also loads the Bondage Club Mod SDK and registers one shared SDK identity for the addon before account login.
 
-## Layout
+**Repository:** https://github.com/AliciaxxBC/Lucy-s-Sub-Addon
 
-```text
-Lucy-Project/
-├── DOM/
-│   ├── Core/DOM-Core.js
-│   ├── Features/
-│   │   ├── DOM-Features.js
-│   │   └── Demo/DOM-Demo.js
-│   └── Loader/Lucy-DOM.user.js       # create after GitLab URL is known
-├── SUB/
-│   ├── Core/SUB-Core.js
-│   ├── Features/
-│   │   ├── SUB-Features.js
-│   │   └── Demo/SUB-Demo.js
-│   └── Loader/Lucy-SUB.user.js       # create after GitLab URL is known
-├── Shared/BC-V3-Transport.js
-├── Documentation/
-├── Tests/
-└── Backups/
-```
+## Features
 
-## Feature registration
+| Feature | What it does |
+|---|---|
+| Luck | Changes the weighting of the listener's outgoing ActionDice results. |
+| Blindness | Adds click-through blur and/or blackout overlays over the listener's Room area, Chat area, or both. |
+| Sedate | Restricts self-removal/escape actions, item use against other characters, and outgoing communication. |
+| Type | Shows a private typing task with a sentence, repetitions, optional blackout, and optional strict input checking. |
+| Words | Counts outgoing words and activates Sedate's communication block when the allowance reaches zero. |
 
-DOM feature modules register with `LucyDOMFeatures.registerModule({ id, register(DOM) {} })`.
-SUB feature modules register with `LucySUBFeatures.registerModule({ id, register(listener) {} })`.
+The controller also includes a Dashboard, participant selection, a searchable alphabetical Control catalogue, and participant-specific local settings. A local demo implementation is kept in source but is not included in the production loaders.
 
-Load each composer before its feature modules. Modules registered after the composer are installed immediately when a controller/listener has been composed.
+## Installation
 
-Adding a feature requires:
-1. Add its DOM module, if it has a UI.
-2. Add its SUB module, if it needs listener-side commands.
-3. Add the module URLs to the relevant Violentmonkey loader(s).
+Install **both** userscripts in Violentmonkey (or a compatible userscript manager):
 
-The composers and cores do not need to be edited for ordinary feature additions.
+- [Lucy DOM loader](DOM/Loader/Lucy-DOM.user.js)
+- [Lucy SUB loader](SUB/Loader/Lucy-SUB.user.js)
 
-## Local demo safety
+The loaders are configured to update from the raw GitHub files on the repository's `main` branch. The DOM loader loads only DOM source plus the shared transport. The SUB loader loads only SUB source plus the shared transport, and loads the pinned Bondage Club Mod SDK 1.2.0 dependency before Lucy's SDK bootstrap.
 
-The DOM Demo refuses to start if a transport is already attached. This prevents a local in-memory demo from silently replacing a live room transport. Stop the local demo to detach and close its temporary transport pair.
+The SUB loader owns the single Mod SDK registration. It registers **Lucy SUB Addon** (SDK short name `LucySUB`, version `1.28.0`, repository link above) at document end, without waiting for a logged-in Player. The DOM loader waits for that registration before attaching its room transport. Both on-screen interface and SDK registration are intended to be present before the player logs in. No Profile > Extensions menu is registered.
 
-## Current limitations
+## On-screen controller
 
-- The actual Violentmonkey loaders are not included yet because the supplied archive did not contain them and no GitLab repository URL was supplied.
-- The generic cores and V3 adapter have passed JavaScript syntax checks, but they have not been verified in a live Bondage Club room.
-- `Tests/` remains reserved; no automated integration test suite was supplied.
+The controller is created by `DOM/Core/DOM-Core.js` when the DOM userscript loads. It is an on-screen window, not a Profile/Extensions menu. Use the header to drag it, the dash button to minimise it, and the floating `L` bubble to restore it. The Dashboard shows listener discovery and selection; the Control workspace exposes the five controls.
+
+## Architecture and loading
+
+The production loader orders are documented in [Documentation/VIOLENTMONKEY_LOADERS.md](Documentation/VIOLENTMONKEY_LOADERS.md). The component responsibilities, packet protocol, state storage and game hooks are described in [Documentation/PROJECT_SPEC.md](Documentation/PROJECT_SPEC.md).
+
+A complete file-by-file handoff for another developer or coding AI is in [PROJECT_KNOWLEDGE.txt](PROJECT_KNOWLEDGE.txt).
+
+## Development and verification
+
+There is no checked-in package manifest or automated test suite. Source-level validation should include a JavaScript syntax check of all active scripts, SDK registration and hook smoke tests with a mock Mod SDK, and then an in-game two-account test. Static checks do not prove that the current Bondage Club build exposes every game hook used by Sedate or that the effects behave correctly in a live room.
+
+The SDK dependency is pinned to 1.2.0 in the SUB loader. See the Mod SDK source and package information at [Jomshir98/bondage-club-mod-sdk](https://github.com/Jomshir98/bondage-club-mod-sdk).
+
+## Important limitations
+
+- The LUCY/1 packet protocol is not cryptographic authentication. A client that successfully announces itself as a controller can be discovered; do not treat packet IDs or metadata as proof of trust.
+- Controller settings are stored in the browser's localStorage per feature and listener ID. Listener IDs are generated at runtime, so settings may not carry over to a newly-created listener identity after a reload.
+- Blindness, Sedate, Type and Words state is runtime state on the listener and is not persisted by the SUB client.
+- The game-specific SDK hooks require in-game validation against the current Bondage Club version. See the project knowledge file for known risks and unresolved questions.

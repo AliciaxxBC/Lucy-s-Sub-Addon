@@ -1,103 +1,144 @@
-# Lucy DOM / SUB client framework
+# Lucy DOM / SUB Addon — Project Specification
 
-Lucy is one project with two separately loaded clients. The DOM is the controller UI; the SUB is a silent listener/executor. They communicate through the shared Bondage Club V3 transport adapter.
+## Purpose
 
-## Project layout
+Lucy is a Bondage Club addon built as two cooperating, independently loaded userscripts. The DOM client is the controller interface; the SUB client is the listener runtime that applies commands on the listener's own browser. The two sides exchange JSON-like packets through a shared adapter for Bondage Club's hidden room messages.
 
-```text
-Lucy-Project/
-├── DOM/
-│   ├── Core/DOM-Core.js
-│   ├── Features/DOM-Features.js
-│   ├── Features/Demo/DOM-Demo.js
-│   └── Loader/Lucy-DOM.user.js
-├── SUB/
-│   ├── Core/SUB-Core.js
-│   ├── Features/SUB-Features.js
-│   ├── Features/Demo/SUB-Demo.js
-│   └── Loader/Lucy-SUB.user.js
-├── Shared/BC-V3-Transport.js
-├── Documentation/
-├── Tests/
-└── Backups/
-```
+The DOM client is intentionally an on-screen window. The addon does not register a menu beneath Profile > Extensions.
 
-The two loader files are pending the GitLab repository URL. See `Documentation/VIOLENTMONKEY_LOADERS.md`.
+## Production feature set
 
-## Responsibilities
+| Feature | Controller UI | Listener implementation |
+|---|---|---|
+| Luck | Enable switch and luck value (-99 to +10,000). Shows multiplier (M = 1 + luck / 100). | Hooks outgoing ServerSend through the Mod SDK and modifies ActionDice DiceResult values. |
+| Blindness | Blur/blackout toggles; Room/Chat/Both coverage; blur strength and opacity sliders; Room/Chat previews. | Creates click-through overlays. Room and Chat are approximated as the left and right halves of the viewport. |
+| Sedate | Expandable Movement & escape, Interactions, and Communication sections. | Installs reversible Mod SDK hooks for self escape, item use against other characters, chat, commands, emotes, whispers and beeps. |
+| Type | Sentence field (maximum 2,000 characters), 1–100 repetitions, blackout, strict mode, Send and Clear. | Full-screen typing task with automatic completion, progress, strict prefix checking and cleanup. |
+| Words | Sets an allowance (0–1,000,000) and displays total, remaining, progress and lock status. | Counts words sent through the supported chat paths and uses Sedate's communication lock when exhausted. |
+
+The controller contains a Dashboard and a searchable, alphabetically ordered Control catalogue. Settings can be stored independently for a selected listener.
+
+## File responsibilities
+
+### Runtime loaders
+
+- `DOM/Loader/Lucy-DOM.user.js`: userscript metadata and bootstrap. Loads the DOM core, shared transport, feature composer, Control Panel and all five controller controls. Runs on supported Bondage Club pages (not only room URLs), allowing the window to appear before login. Waits for the logged-in game transport prerequisites and the shared Mod SDK registration before connecting.
+- `SUB/Loader/Lucy-SUB.user.js`: userscript metadata and bootstrap. Loads the pinned Mod SDK 1.2.0 dependency, `Shared/Lucy-Mod-SDK.js`, SUB core, shared transport, SUB composer and all five listener modules. Its registration occurs before waiting for a Player/room. It polls for login/room readiness before creating the listener and transport.
 
 ### DOM client
-`DOM/Core/DOM-Core.js` owns the controller UI, feature workspaces, participant records and selection, per-participant settings, transport attachment, request IDs, timeouts and response subscriptions.
 
-`DOM/Features/DOM-Features.js` is the DOM feature composer. It accepts feature modules through `registerModule`, installs them into the active controller, and owns module cleanup.
-
-`DOM/Features/Demo/DOM-Demo.js` supplies a standalone demo workspace. Its local in-memory listener is refused if a real transport is already attached, preventing accidental replacement of the production connection.
+- `DOM/Core/DOM-Core.js`: owns the controller instance, participant discovery/selection, command IDs, response timeouts, heartbeat, feature workspaces, localStorage settings and GUI.
+- `DOM/Features/DOM-Features.js`: general module composer/registry. Supports late module registration, install, status and cleanup.
+- `DOM/Features/Control-Panel.js`: registers the Control workspace on the DOM core. Creates the search field, alphabetical two-column catalogue, selected-listener banner, detail workspace and a scoped control context.
+- `DOM/Features/Controls/Luck.js`: Luck control.
+- `DOM/Features/Controls/Blindness.js`: Blur and Blackout control and image previews.
+- `DOM/Features/Controls/Sedate.js`: listener restrictions control.
+- `DOM/Features/Controls/Type.js`: typing task composer.
+- `DOM/Features/Controls/Words.js`: word allowance and remaining-count display.
+- `DOM/Features/Controls/assets/lucy-blindness-chat.webp`: Chat preview image.
+- `DOM/Features/Controls/assets/lucy-blindness-room.webp`: Room preview image.
+- `DOM/Features/Demo/DOM-Demo.js`: optional local in-memory demo feature; not referenced by the production DOM loader.
 
 ### SUB client
-`SUB/Core/SUB-Core.js` owns listener discovery, command registration/execution, response caching and heartbeat announcements. It has no GUI.
 
-`SUB/Features/SUB-Features.js` is the SUB feature composer. It installs and cleans up listener-side feature modules.
+- `SUB/Core/SUB-Core.js`: creates a listener, learns controller identities from hello/presence messages, registers command handlers, executes each request once, caches responses, and sends heartbeat announcements.
+- `SUB/Features/SUB-Features.js`: module composer/registry for listener-side features.
+- `SUB/Features/Luck.js`: weighted ActionDice executor. Uses the shared Mod SDK API and unregisters its SDK hook when the feature is removed.
+- `SUB/Features/Blindness.js`: listener-side blur/blackout overlay.
+- `SUB/Features/Sedate.js`: listener-side restrictions, feedback and shared communication lock. Uses the shared Mod SDK API and unregisters only its own hooks during feature cleanup.
+- `SUB/Features/Type.js`: listener-side typing task overlay.
+- `SUB/Features/Words.js`: word counter, status publication and Sedate communication-lock integration.
+- `SUB/Features/Demo/SUB-Demo.js`: optional harmless increment/echo command handlers; not referenced by the production SUB loader.
 
-`SUB/Features/Demo/SUB-Demo.js` registers the harmless `demo.increment` and `demo.echo` commands.
+### Shared runtime
 
-### Shared transport
-`Shared/BC-V3-Transport.js` adapts the generic `LUCY/1` packet interface to the legacy `LUCY3` hidden room message envelope. Both loaders include this shared file, but neither client loads the other client's source.
+- `Shared/Lucy-Mod-SDK.js`: registers one Mod SDK identity for the addon, under name `LucySUB`, full name `Lucy SUB Addon`, version `1.28.0`, and the repository URL. It stores the returned API on `window.LucyModSDK` for all feature modules. Only the SUB loader imports the Mod SDK dependency and bootstrap.
+- `Shared/BC-V3-Transport.js`: bridges generic `LUCY/1` packets to the existing `LUCY3` hidden-message envelope (`LUCY_DOMSUB_V3`, type `Hidden`). It uses a Mod SDK hook on `ChatRoomMessage` while subscribed, and removes that hook after the last subscriber closes.
 
-## Loading order
+### Documentation
 
-DOM:
-1. DOM Core
-2. Shared V3 transport adapter
-3. DOM feature composer
-4. DOM feature modules
-5. DOM loader bootstrap creates the controller adapter using `LucyDOM.id` and attaches it.
+- `README.md`: installation overview and user-facing feature summary.
+- `Documentation/PROJECT_SPEC.md`: architecture and module responsibilities.
+- `Documentation/FILE_INVENTORY.md`: source and backup inventory.
+- `Documentation/VIOLENTMONKEY_LOADERS.md`: exact loader dependencies and order.
+- `PROJECT_KNOWLEDGE.txt`: comprehensive AI/developer handoff.
 
-SUB:
-1. SUB Core
-2. Shared V3 transport adapter
-3. SUB feature composer
-4. SUB feature modules
-5. SUB loader bootstrap creates the listener and adapter using the listener's generated ID, then composes SUB features.
+### Historical backups
 
-The adapter requires the exact local ID returned by the matching core instance. Never hard-code a local ID.
+The `Backups` tree contains historical monolithic V3 scripts, a pre-integration framework snapshot and older feature/composer versions. Nothing under `Backups` is referenced by either production loader.
 
-## Feature module contracts
+## Initialization and load order
 
-DOM:
-```js
-LucyDOMFeatures.registerModule({
-  id: "sample",
-  register(DOM) {
-    return DOM.registerFeature({
-      id: "sample",
-      title: "Sample",
-      mount(api, workspace) {
-        // Build the feature UI.
-        return () => {};
-      }
-    });
-  }
-});
-```
+Both userscripts use `@run-at document-end`, page injection and no privileged grants.
 
-SUB:
-```js
-LucySUBFeatures.registerModule({
-  id: "sample",
-  register(listener) {
-    return listener.registerCommand("sample.command", async (payload, context) => {
-      return { accepted: true };
-    });
-  }
-});
-```
+1. The DOM loader runs on the supported Bondage Club pages and loads the DOM core first. The core automatically creates the on-screen controller when a document is available. The feature composer, Control Panel and control modules then register the UI.
+2. The SUB loader first loads the Bondage Club Mod SDK 1.2.0 from jsDelivr, then `Shared/Lucy-Mod-SDK.js`. The latter calls `bcModSdk.registerMod` once before the loader waits for a logged-in Player. It does not create an Extensions menu.
+3. The SUB loader waits until Player, ServerSend, ChatRoomMessage, the core/composer/transport and the registered Mod SDK API are available.
+4. The DOM loader waits for its own core/transport and the same page's shared Mod SDK registration, then creates the controller-role V3 adapter and attaches it to `LucyDOM`.
+5. The SUB loader creates its listener, creates a listener-role V3 adapter using that listener's generated ID, attaches it, then composes the listener modules.
 
-The `register` method may return a cleanup function or an object with `unmount()`.
+Do not hard-code generated controller/listener IDs. Never load the DOM source into the SUB loader or SUB source into the DOM loader.
 
-## Safety and trust boundaries
+## Mod SDK identity and hooks
 
-Commands are data, not source code. Feature handlers must validate payloads, keep values bounded, and avoid evaluating arbitrary strings. The transport's sender/member identifiers are not cryptographic authentication. Host-specific authorization and permission checks must be implemented and reviewed before any sensitive action is exposed.
+The addon registers exactly one identity:
+- SDK short name: `LucySUB`
+- Full name: `Lucy SUB Addon`
+- Version: `1.28.0`
+- Repository: `https://github.com/AliciaxxBC/Lucy-s-Sub-Addon`
+- SDK dependency: `bondage-club-mod-sdk@1.2.0`
 
-## Validation status
+The shared API is stored at `window.LucyModSDK.api`. Feature modules reuse it; they do not call `registerMod` or `unload` the shared registration.
 
-The supplied JavaScript files passed Node syntax checks before this reorganisation. The new composer and demo modules should be syntax-checked as part of this package. No live-room or cross-account integration test has yet been performed.
+Active SDK hook registrations:
+- Luck: `ServerSend` (priority 100), modifies the ActionDice payload before continuing with `next(args)`.
+- Shared transport: `ChatRoomMessage` (priority 100), calls the next function first, then inspects the incoming message for Lucy hidden packets.
+- Sedate: `InterfaceTextGet`, `DrawGetImage`, `DialogMenuButtonBuild`, `DialogMenuButtonClick`, `DialogMenuMapping.items._ClickButton`, `DialogMenuMapping.items.eventListeners._ClickDisabledButton`, `ChatRoomSendChat`, `CommandParse`, `ChatRoomSendAttemptEmote`, `ChatRoomSendEmote`, `ChatRoomSendWhisper`, and `ServerSendBeepMessage`.
+
+The old direct wrappers around `window.ServerSend` and `window.ChatRoomMessage` have been replaced by SDK hooks. Sedate also temporarily registers a callback in the game's `DialogMenuMapping.items.clickStatusCallbacks` registry under `lucy_sedate_tying_others`; this is a callback-registry entry, not a function replacement, and it restores any previous entry on cleanup. DOM pointer/keyboard/resize listeners are ordinary event listeners, not overrides.
+
+## GUI behaviour
+
+The controller core builds the window with standard DOM APIs and its own CSS. The main panel is `#lucy-controller`; the minimized floating restore button is `#lucy-bubble`. The header is draggable using pointer events. The dash button minimizes the panel; clicking or dragging the bubble restores it. The Dashboard displays connection state, current selection and discovered listeners. The Control Panel shows a searchable, alphabetically ordered two-column list. Selecting a control opens its workspace with a back control.
+
+The DOM client does not call `PreferenceRegisterExtensionSetting`, create a Profile > Extensions item, or add another in-game profile menu.
+
+## Packet format and trust boundary
+
+The core-level protocol is `LUCY/1`. The shared transport wraps it in Bondage Club messages:
+- Content: `LUCY_DOMSUB_V3`
+- Type: `Hidden`
+- Dictionary protocol: `LUCY3`
+- Packet kinds: hello, presence, goodbye, command and response
+
+The transport uses the server-supplied `Sender` member number rather than trusting a sender number inside the packet. This is not cryptographic authentication. The SUB core accepts controllers that have announced themselves with `metadata.role = "controller"`; packet IDs, display labels and role metadata must not be treated as proof of authorization. Avoid adding sensitive commands without a separate wearer-side authorization design.
+
+## Persisted and runtime data
+
+DOM feature settings use localStorage keys:
+- `lucy.settings.luck.<listenerId>`
+- `lucy.settings.blindness.<listenerId>`
+- `lucy.settings.sedate.<listenerId>`
+
+The DOM core builds these from `lucy.settings.<featureId>.<participantId>` and stores a JSON object per feature/listener. Writes are best-effort; storage errors are swallowed and the current session can continue. Listener IDs are randomly generated when the SUB core starts, so persisted settings may not map to the next listener instance after a reload.
+
+The listener keeps Luck settings, Blindness state, Sedate switches, Type task and Words counters in runtime memory. They are reset by feature/listener cleanup or a page reload. Words uses the separate integration flag `wordsCommunicationLock` in Sedate so clearing Words does not clear a manual Sedate communication restriction.
+
+Important globals include:
+- `LucyDOMCore`, `LucyDOM`, `LucyDOMFeatures`, `LucyControlPanel`
+- `LucySUBCore`, `LucySUBFeatures`, `LucySUB`
+- `LucyBCV3Transport`, `LucyModSDK`, `LucySedateIntegration`, `LucyWordsCounter`
+
+## Validation and known risks
+
+The repository has no package manifest, test runner or checked-in automated tests. JavaScript syntax checks and mock SDK tests can validate code structure and key protocol behaviour, but they do not prove that every hook path exists or behaves as expected in the current live game.
+
+In-game checks are required for:
+- Mod SDK registration visible before account login and no duplicate identity.
+- Two-client discovery and hidden-message traffic after both userscripts load.
+- Every Sedate hook path and the click-status callback registry against the deployed Bondage Club build.
+- Luck's outgoing ActionDice mutation and compatibility with other SDK-hooking mods.
+- Overlay sizing/position and typing input handling on desktop/mobile.
+- Words counting for chat, whisper, and supported spoken commands; interaction with Sedate's independent communication toggle.
+
+Other known limitations: Blindness splits the viewport at 50/50 rather than reading the game's responsive room/chat layout. The Type overlay intentionally captures most ordinary keyboard events while active but allows browser/OS modifier shortcuts and F5/F12. The transport requires an active room for server messages. A blocked or unavailable jsDelivr SDK dependency prevents the shared registration and consequently prevents the two production loaders from attaching their transports.

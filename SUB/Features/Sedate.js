@@ -12,17 +12,10 @@
     id: "sedate",
 
     register(listener) {
-      const sdk = ROOT.bcModSdk;
-      if (!sdk || typeof sdk.registerMod !== "function") {
-        throw new Error("Bondage Club Mod SDK is unavailable; Sedate hooks cannot be installed.");
+      const modApi = ROOT.LucyModSDK?.api;
+      if (!modApi || typeof modApi.hookFunction !== "function") {
+        throw new Error("Lucy Mod SDK is unavailable; Sedate hooks cannot be installed.");
       }
-
-      const modApi = sdk.registerMod({
-        name: "LucySedate",
-        fullName: "Lucy Sedate",
-        version: "1.0.0",
-        repository: "https://github.com/AliciaxxBC/Lucy-s-Sub-Addon"
-      });
 
       let blockSelfEscape = false;
       let blockTyingOthers = false;
@@ -192,11 +185,6 @@
           }
         }
 
-        try {
-          modApi.unload?.();
-        } catch (error) {
-          console.warn("[Lucy Sedate] Mod SDK cleanup failed:", error);
-        }
       }
 
       try {

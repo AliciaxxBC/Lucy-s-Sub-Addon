@@ -2,8 +2,8 @@
 // @name         Lucy DOM
 // @namespace    https://github.com/AliciaxxBC/Lucy-s-Sub-Addon
 // @description  Lucy controller interface and V3 room transport.
-// @version      1.23
-// @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R.*/
+// @version      1.28.0
+// @include      /^https:\/\/(?:[a-z0-9-]+\.)*(?:bondageprojects\.elementfx\.com|bondage-europe\.com|bondageeurope\.com|bondageprojects\.com|bondage-asia\.com)(?:\/.*)?$/
 // @exclude      *://*/changelog.html*
 // @run-at       document-end
 // @inject-into  page
@@ -50,7 +50,8 @@
       typeof ROOT.ChatRoomMessage === "function" &&
       ROOT.LucyDOM &&
       ROOT.LucyDOMCore &&
-      ROOT.LucyBCV3Transport;
+      ROOT.LucyBCV3Transport &&
+      ROOT.LucyModSDK?.api;
   }
 
   function start() {
