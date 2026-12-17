@@ -10,7 +10,7 @@
   const IDENTITY = Object.freeze({
     name: "LucySUB",
     fullName: "Lucy SUB Addon",
-    version: "1.28.0",
+    version: "1.29.0",
     repository: "https://github.com/AliciaxxBC/Lucy-s-Sub-Addon"
   });
 

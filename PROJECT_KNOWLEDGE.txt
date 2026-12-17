@@ -1,6 +1,6 @@
 LUCY'S SUB ADDON — PROJECT KNOWLEDGE / DEVELOPER HANDOFF
 Repository: https://github.com/AliciaxxBC/Lucy-s-Sub-Addon
-Current documented source version: 1.28.0
+Current loader and Mod SDK identity version: 1.29.0
 Purpose: explain the real repository so a developer or coding AI can safely maintain it.
 
 ============================================================
@@ -33,7 +33,7 @@ Install BOTH userscripts in Violentmonkey or a compatible userscript manager:
 1. DOM/Loader/Lucy-DOM.user.js
 2. SUB/Loader/Lucy-SUB.user.js
 
-The scripts are published from the repository main branch. Both loader files include raw GitHub download/update URLs. Install once; the userscript manager can update each loader later.
+The loader files are published from the repository main branch and retain raw GitHub download/update URLs. Install each loader once. On every page load, each loader resolves main, fetches every source file with unique cache-busting URLs and cache disabled, validates the complete source set before executing anything, then executes it sequentially. This replaces feature-source @require caching.
 
 Both userscripts use:
 - page injection (@inject-into page)
@@ -44,14 +44,12 @@ Both userscripts use:
 
 The DOM loader now matches supported Bondage Club pages, not only /R room routes. DOM Core automatically builds the controller GUI as soon as the document is available. This means the on-screen controller can be shown at the login screen, before Player exists. Its network bootstrap does not run until the logged-in Player and room functions are ready.
 
-The SUB loader is the owner of the single Mod SDK registration. Its @require order first loads:
-- bondage-club-mod-sdk 1.2.0 from https://cdn.jsdelivr.net/npm/bondage-club-mod-sdk@1.2.0/dist/bcmodsdk.js
-- Shared/Lucy-Mod-SDK.js
+The SUB loader is the owner of the single Mod SDK registration. It retains only the pinned third-party @require for bondage-club-mod-sdk 1.2.0 from https://cdn.jsdelivr.net/npm/bondage-club-mod-sdk@1.2.0/dist/bcmodsdk.js. It freshly downloads and executes Shared/Lucy-Mod-SDK.js as the first Lucy source file after all source files have been fetched and validated.
 
 The shared bootstrap calls bcModSdk.registerMod before waiting for a logged-in Player. Its one SDK identity is:
 - name: LucySUB
 - fullName: Lucy SUB Addon
-- version: 1.28.0
+- version: 1.29.0
 - repository: https://github.com/AliciaxxBC/Lucy-s-Sub-Addon
 
 The returned Mod SDK API is shared at window.LucyModSDK.api. The bootstrap has a page-global singleton guard and checks getModsInfo() to avoid registering a second LucySUB identity. Both loaders wait for this shared API before connecting their room transport.
@@ -72,7 +70,7 @@ Important: the jsDelivr SDK URL is a runtime dependency. If the CDN is blocked o
 
 PRODUCTION DOM:
 - DOM/Loader/Lucy-DOM.user.js
-  Userscript header, @require list, singleton bootstrap and retry loop. Loads only DOM sources plus Shared/BC-V3-Transport.js.
+  Loader metadata and fresh-source bootstrap. Fetches the nine DOM/shared source files on every page load, validates all files before executing, then runs them sequentially.
 - DOM/Core/DOM-Core.js
   Generic controller core and GUI. Owns participants, selection, transport, command IDs/timeouts, local settings, feature workspaces, Dashboard and drag/minimize behavior.
 - DOM/Features/DOM-Features.js
@@ -98,7 +96,7 @@ PRODUCTION DOM:
 
 PRODUCTION SUB:
 - SUB/Loader/Lucy-SUB.user.js
-  Userscript header and bootstrap. Loads Mod SDK 1.2.0, shared SDK registration, then only SUB/client files and shared transport.
+  Loader metadata, pinned SDK dependency and fresh-source bootstrap. Loads Shared/Lucy-Mod-SDK.js and the SUB/shared source files freshly on every page load.
 - SUB/Core/SUB-Core.js
   Listener core: controller discovery, command registry, payload dispatch, response cache, in-flight duplicate suppression, heartbeat and stop.
 - SUB/Features/SUB-Features.js
@@ -192,7 +190,7 @@ The GUI is DOM-based (document.createElement, element attributes/listeners, and 
 Main window ID: #lucy-controller.
 Minimized restore button ID: #lucy-bubble.
 The DOM core injects style element #lucy-core-style.
-The header is draggable through pointer events. The dash/minus button minimizes. The floating L bubble restores; the bubble is also draggable. The main window has Dashboard and feature navigation, a scrollable stage and status footer. Mobile CSS narrows the sidebar and stage padding.
+The header is draggable through pointer events. The dash/minus button minimises. The floating L bubble restores; the bubble is also draggable. Every new controller instance starts minimised. Panel and bubble positions are persisted independently in localStorage under lucy.ui.positions.v1. The main window has Dashboard and feature navigation, a scrollable stage and status footer. Mobile CSS narrows the sidebar and stage padding.
 
 DASHBOARD:
 - Connection status: shows whether transport is attached and waiting for listeners.
@@ -268,7 +266,7 @@ Trust: The transport overwrites packet.from with the actual envelope Sender when
 The project uses Bondage Club Mod SDK 1.2.0, pinned in the SUB loader through jsDelivr. The addon registers once in Shared/Lucy-Mod-SDK.js:
 name=LucySUB
 fullName=Lucy SUB Addon
-version=1.28.0
+version=1.29.0
 repository=https://github.com/AliciaxxBC/Lucy-s-Sub-Addon
 
 All feature hooks reuse window.LucyModSDK.api. Do not call registerMod inside feature files and do not call api.unload from a feature cleanup: that would unload hooks owned by other Lucy features.
@@ -345,3 +343,25 @@ Recommended live checks:
 5. Test GUI dragging/minimising/restoring and mobile viewport behaviour.
 
 Historical source is read-only unless a future task explicitly requests a migration. Preserve the separation between DOM and SUB loaders and keep shared SDK identity centralised.
+
+
+============================================================
+10. ALWAYS-FRESH LOADER IMPLEMENTATION (VERSION 1.29.0)
+============================================================
+
+The source files are no longer listed as @require dependencies. Both loaders carry explicit source path arrays and perform a fresh prefetch on each page load.
+
+The loader first tries GET /repos/AliciaxxBC/Lucy-s-Sub-Addon/git/ref/heads/main on api.github.com to pin one source set to a commit SHA. If that request fails, it warns and uses cache-busted raw main URLs. Each raw request uses cache: no-store, credentials: omit, mode: cors, and a per-load lucyFresh query value. Promise.all fetches the whole list; its result array retains the declared order. Each file must be a successful response, at least 500 characters, not an HTML error page, and contain the expected IIFE wrapper. Only after every file passes does execution begin.
+
+Execution tries:
+1. Inline script with a nonce taken from an existing page script.
+2. Blob-backed script URL.
+3. Cache-busted raw GitHub script URL.
+
+The fallback paths are subject to page CSP. Source prefetch needs connect-src access to api.github.com and raw.githubusercontent.com. Script execution needs a valid nonce, blob: permission, or raw.githubusercontent.com allowed by script-src. If all are blocked, no page-injected @grant none loader can override the browser policy; the loader reports failure.
+
+The files execute sequentially in loader array order. A prefetch failure means zero feature source files execute. A runtime/CSP failure during the execution stage stops later files to avoid continuing with an incomplete addon. A page refresh retries with a new cache-busting value.
+
+Lucy DOM can fetch and build its GUI on its own, but it does not load or register the Mod SDK. Without the SUB loader's shared LucyModSDK.api, DOM cannot attach the room transport or fully function as a controller. Both userscripts are required for normal operation.
+
+UI positions are independent: lucy.ui.positions.v1 stores panel and bubble left/top coordinates. New GUI instances always start minimised; dragging either surface updates only that surface's saved coordinates. All existing feature-specific localStorage entries remain unchanged.

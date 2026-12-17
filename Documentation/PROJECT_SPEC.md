@@ -22,7 +22,7 @@ The controller contains a Dashboard and a searchable, alphabetically ordered Con
 
 ### Runtime loaders
 
-- `DOM/Loader/Lucy-DOM.user.js`: userscript metadata and bootstrap. Loads the DOM core, shared transport, feature composer, Control Panel and all five controller controls. Runs on supported Bondage Club pages (not only room URLs), allowing the window to appear before login. Waits for the logged-in game transport prerequisites and the shared Mod SDK registration before connecting.
+- `DOM/Loader/Lucy-DOM.user.js`: userscript metadata and fresh-source bootstrap. Fetches the complete DOM source list from one resolved main commit on every page load, validates all files before executing any, then runs them sequentially. It keeps no source-file @require entries. The GUI is built before login and starts minimised. The loader waits for a logged-in Player, room functions and the shared Mod SDK registration before connecting.
 - `SUB/Loader/Lucy-SUB.user.js`: userscript metadata and bootstrap. Loads the pinned Mod SDK 1.2.0 dependency, `Shared/Lucy-Mod-SDK.js`, SUB core, shared transport, SUB composer and all five listener modules. Its registration occurs before waiting for a Player/room. It polls for login/room readiness before creating the listener and transport.
 
 ### DOM client
@@ -52,7 +52,7 @@ The controller contains a Dashboard and a searchable, alphabetically ordered Con
 
 ### Shared runtime
 
-- `Shared/Lucy-Mod-SDK.js`: registers one Mod SDK identity for the addon, under name `LucySUB`, full name `Lucy SUB Addon`, version `1.28.0`, and the repository URL. It stores the returned API on `window.LucyModSDK` for all feature modules. Only the SUB loader imports the Mod SDK dependency and bootstrap.
+- `Shared/Lucy-Mod-SDK.js`: registers one Mod SDK identity for the addon, under name `LucySUB`, full name `Lucy SUB Addon`, version `1.29.0`, and the repository URL. It stores the returned API on `window.LucyModSDK` for all feature modules. Only the SUB loader imports the Mod SDK dependency and bootstrap.
 - `Shared/BC-V3-Transport.js`: bridges generic `LUCY/1` packets to the existing `LUCY3` hidden-message envelope (`LUCY_DOMSUB_V3`, type `Hidden`). It uses a Mod SDK hook on `ChatRoomMessage` while subscribed, and removes that hook after the last subscriber closes.
 
 ### Documentation
@@ -84,7 +84,7 @@ Do not hard-code generated controller/listener IDs. Never load the DOM source in
 The addon registers exactly one identity:
 - SDK short name: `LucySUB`
 - Full name: `Lucy SUB Addon`
-- Version: `1.28.0`
+- Version: `1.29.0`
 - Repository: `https://github.com/AliciaxxBC/Lucy-s-Sub-Addon`
 - SDK dependency: `bondage-club-mod-sdk@1.2.0`
 
@@ -99,7 +99,7 @@ The old direct wrappers around `window.ServerSend` and `window.ChatRoomMessage` 
 
 ## GUI behaviour
 
-The controller core builds the window with standard DOM APIs and its own CSS. The main panel is `#lucy-controller`; the minimized floating restore button is `#lucy-bubble`. The header is draggable using pointer events. The dash button minimizes the panel; clicking or dragging the bubble restores it. The Dashboard displays connection state, current selection and discovered listeners. The Control Panel shows a searchable, alphabetically ordered two-column list. Selecting a control opens its workspace with a back control.
+The controller core builds the window with standard DOM APIs and its own CSS. The main panel is `#lucy-controller`; the minimized floating restore button is `#lucy-bubble`. The header is draggable using pointer events. The dash button minimises the panel; clicking or dragging the bubble restores it. Every new controller instance starts minimised. Panel and bubble coordinates are stored separately under lucy.ui.positions.v1 in localStorage and restored independently. The Dashboard displays connection state, current selection and discovered listeners. The Control Panel shows a searchable, alphabetically ordered two-column list. Selecting a control opens its workspace with a back control.
 
 The DOM client does not call `PreferenceRegisterExtensionSetting`, create a Profile > Extensions item, or add another in-game profile menu.
 
@@ -142,3 +142,12 @@ In-game checks are required for:
 - Words counting for chat, whisper, and supported spoken commands; interaction with Sedate's independent communication toggle.
 
 Other known limitations: Blindness splits the viewport at 50/50 rather than reading the game's responsive room/chat layout. The Type overlay intentionally captures most ordinary keyboard events while active but allows browser/OS modifier shortcuts and F5/F12. The transport requires an active room for server messages. A blocked or unavailable jsDelivr SDK dependency prevents the shared registration and consequently prevents the two production loaders from attaching their transports.
+
+
+## Always-fresh source loading
+
+The production loaders no longer use @require for Lucy source modules. On each page load they resolve main to one commit SHA (falling back to cache-busted main if the GitHub ref API is unavailable), fetch and validate the entire source list with cache disabled, and only then execute it sequentially in dependency order. The SUB loader keeps only the pinned third-party Mod SDK 1.2.0 @require.
+
+CSP fallback order is nonce-authorised inline script, Blob-backed script URL, then cache-busted raw GitHub script URL. The browser policy must still allow the source prefetch through connect-src and at least one script execution path. A strict page CSP that blocks all available routes cannot be bypassed by an @grant none page-injected userscript.
+
+Lucy DOM alone can build the GUI but cannot attach its game transport because the Mod SDK registration is owned by the SUB loader. Install both scripts for a complete controller/listener setup.

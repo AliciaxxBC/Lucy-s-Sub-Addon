@@ -115,6 +115,41 @@
     let activeFeature = "dashboard";
     let dragCleanup = [];
 
+    const UI_POSITION_KEY = "lucy.ui.positions.v1";
+    function readUiPositions() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(UI_POSITION_KEY) || "{}");
+        const valid = value => value && Number.isFinite(value.left) && Number.isFinite(value.top)
+          ? { left:value.left, top:value.top }
+          : null;
+        return { panel:valid(saved.panel), bubble:valid(saved.bubble) };
+      } catch {
+        return { panel:null, bubble:null };
+      }
+    }
+    const uiPositions = readUiPositions();
+
+    function saveUiPosition(kind,target) {
+      const rect=target.getBoundingClientRect();
+      uiPositions[kind]={left:Math.round(rect.left),top:Math.round(rect.top)};
+      try { localStorage.setItem(UI_POSITION_KEY,JSON.stringify(uiPositions)); }
+      catch { /* Position remains valid for this page when storage is unavailable. */ }
+    }
+
+    function restoreUiPosition(kind,target) {
+      const saved=uiPositions[kind];
+      if(!saved)return;
+      const width=target.offsetWidth||(kind==="bubble"?44:760);
+      const height=target.offsetHeight||(kind==="bubble"?44:360);
+      const left=Math.max(0,Math.min(innerWidth-width,saved.left));
+      const top=Math.max(0,Math.min(innerHeight-height,saved.top));
+      target.style.left=left+"px";
+      target.style.top=top+"px";
+      target.style.right="auto";
+      target.style.bottom="auto";
+      target.style.transform="none";
+    }
+
     const safeCall = (fn, value) => {
       try {
         fn(value);
@@ -932,6 +967,8 @@
 
         if (!moved) {
           clickAction?.();
+        } else {
+          saveUiPosition(target === panel ? "panel" : "bubble", target);
         }
       };
 
@@ -1093,11 +1130,16 @@
 
       document.body.append(panel, bubble);
 
+      // Restore both independent drag positions, but always begin minimised.
+      restoreUiPosition("panel", panel);
+      restoreUiPosition("bubble", bubble);
+
       makeDraggable(header, panel);
       makeDraggable(bubble, bubble, () => setMinimized(false));
 
       renderDashboard();
       updateConnectionStatus();
+      setMinimized(true);
     }
 
     function stop() {

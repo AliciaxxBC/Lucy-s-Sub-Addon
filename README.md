@@ -30,7 +30,7 @@ Install **both** userscripts in Violentmonkey (or a compatible userscript manage
 
 The loaders are configured to update from the raw GitHub files on the repository's `main` branch. The DOM loader loads only DOM source plus the shared transport. The SUB loader loads only SUB source plus the shared transport, and loads the pinned Bondage Club Mod SDK 1.2.0 dependency before Lucy's SDK bootstrap.
 
-The SUB loader owns the single Mod SDK registration. It registers **Lucy SUB Addon** (SDK short name `LucySUB`, version `1.28.0`, repository link above) at document end, without waiting for a logged-in Player. The DOM loader waits for that registration before attaching its room transport. Both on-screen interface and SDK registration are intended to be present before the player logs in. No Profile > Extensions menu is registered.
+The SUB loader owns the single Mod SDK registration. It registers **Lucy SUB Addon** (SDK short name `LucySUB`, version `1.29.0`, repository link above) at document end, without waiting for a logged-in Player. The DOM loader waits for that registration before attaching its room transport. Both on-screen interface and SDK registration are intended to be present before the player logs in. No Profile > Extensions menu is registered.
 
 ## On-screen controller
 
@@ -54,3 +54,10 @@ The SDK dependency is pinned to 1.2.0 in the SUB loader. See the Mod SDK source 
 - Controller settings are stored in the browser's localStorage per feature and listener ID. Listener IDs are generated at runtime, so settings may not carry over to a newly-created listener identity after a reload.
 - Blindness, Sedate, Type and Words state is runtime state on the listener and is not persisted by the SUB client.
 - The game-specific SDK hooks require in-game validation against the current Bondage Club version. See the project knowledge file for known risks and unresolved questions.
+
+
+## Always-fresh page-load updates
+
+Both loaders fetch their complete source list from one resolved main commit on every Bondage Club page load, validate all files before executing any, then run them sequentially. Feature source files are no longer loaded with @require, avoiding userscript-manager caching of stale files. SUB retains only the pinned third-party Mod SDK 1.2.0 @require. Install each loader once; later source updates are picked up automatically on the next page load.
+
+The Lucy GUI now starts minimised every time. The panel and floating restore bubble retain separate dragged positions in localStorage. The DOM loader relies on the Mod SDK registration made by the SUB loader: DOM can show its GUI by itself, but cannot fully connect or function as controller without SUB.
