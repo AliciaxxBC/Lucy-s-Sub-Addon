@@ -638,6 +638,8 @@
 
         onSelectionChange,
 
+        onParticipantStatus,
+
         updateParticipant,
         setParticipantStatus,
         createWorkspace,

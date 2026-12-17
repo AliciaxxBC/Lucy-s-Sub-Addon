@@ -2,7 +2,7 @@
 // @name         Lucy DOM
 // @namespace    https://github.com/AliciaxxBC/Lucy-s-Sub-Addon
 // @description  Lucy controller interface and V3 room transport.
-// @version      1.29.0
+// @version      1.30.0
 // @include      /^https:\/\/(?:[a-z0-9-]+\.)*(?:bondageprojects\.elementfx\.com|bondage-europe\.com|bondageeurope\.com|bondageprojects\.com|bondage-asia\.com)(?:\/.*)?$/
 // @exclude      *://*/changelog.html*
 // @run-at       document-end
@@ -23,7 +23,7 @@
   const REPOSITORY="AliciaxxBC/Lucy-s-Sub-Addon";
   const API_URL="https://api.github.com/repos/"+REPOSITORY+"/git/ref/heads/main";
   const RAW_BASE="https://raw.githubusercontent.com/"+REPOSITORY;
-  const BOOTSTRAP_KEY="__LUCY_DOM_REMOTE_LOADER_129__";
+  const BOOTSTRAP_KEY="__LUCY_DOM_REMOTE_LOADER_130__";
   const SOURCES=[
   {
     "path": "DOM/Core/DOM-Core.js"
@@ -51,6 +51,9 @@
   },
   {
     "path": "DOM/Features/Controls/Words.js"
+  },
+  {
+    "path": "DOM/Features/Controls/Text-Overlay.js"
   }
 ];
   const MIN_SOURCE_LENGTH=500;

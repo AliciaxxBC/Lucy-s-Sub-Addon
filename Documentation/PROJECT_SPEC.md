@@ -15,6 +15,7 @@ The DOM client is intentionally an on-screen window. The addon does not register
 | Sedate | Expandable Movement & escape, Interactions, and Communication sections. | Installs reversible Mod SDK hooks for self escape, item use against other characters, chat, commands, emotes, whispers and beeps. |
 | Type | Sentence field (maximum 2,000 characters), 1–100 repetitions, blackout, strict mode, Send and Clear. | Full-screen typing task with automatic completion, progress, strict prefix checking and cleanup. |
 | Words | Sets an allowance (0–1,000,000) and displays total, remaining, progress and lock status. | Counts words sent through the supported chat paths and uses Sedate's communication lock when exhausted. |
+| Text Overlay | Edits text, colour, font, screen-relative size, nine placements and offsets; shows a black 16:9 preview; On/Off, Apply and Clear are acknowledged. | Saves state per account and displays plain text in a fixed, click-through viewport layer until the DOM disables it. |
 
 The controller contains a Dashboard and a searchable, alphabetically ordered Control catalogue. Settings can be stored independently for a selected listener.
 
@@ -35,24 +36,26 @@ The controller contains a Dashboard and a searchable, alphabetically ordered Con
 - `DOM/Features/Controls/Sedate.js`: listener restrictions control.
 - `DOM/Features/Controls/Type.js`: typing task composer.
 - `DOM/Features/Controls/Words.js`: word allowance and remaining-count display.
+- `DOM/Features/Controls/Text-Overlay.js`: Text Overlay designer, local preview and response-confirmed commands.
 - `DOM/Features/Controls/assets/lucy-blindness-chat.webp`: Chat preview image.
 - `DOM/Features/Controls/assets/lucy-blindness-room.webp`: Room preview image.
 - `DOM/Features/Demo/DOM-Demo.js`: optional local in-memory demo feature; not referenced by the production DOM loader.
 
 ### SUB client
 
-- `SUB/Core/SUB-Core.js`: creates a listener, learns controller identities from hello/presence messages, registers command handlers, executes each request once, caches responses, and sends heartbeat announcements.
+- `SUB/Core/SUB-Core.js`: creates a listener, learns controller identities from hello/presence messages, registers command handlers and presence metadata providers, executes each request once, caches responses, and sends heartbeat announcements.
 - `SUB/Features/SUB-Features.js`: module composer/registry for listener-side features.
 - `SUB/Features/Luck.js`: weighted ActionDice executor. Uses the shared Mod SDK API and unregisters its SDK hook when the feature is removed.
 - `SUB/Features/Blindness.js`: listener-side blur/blackout overlay.
 - `SUB/Features/Sedate.js`: listener-side restrictions, feedback and shared communication lock. Uses the shared Mod SDK API and unregisters only its own hooks during feature cleanup.
 - `SUB/Features/Type.js`: listener-side typing task overlay.
 - `SUB/Features/Words.js`: word counter, status publication and Sedate communication-lock integration.
+- `SUB/Features/Text-Overlay.js`: validates overlay commands, stores state per Sub account, renders plain text and publishes a one-off presence snapshot.
 - `SUB/Features/Demo/SUB-Demo.js`: optional harmless increment/echo command handlers; not referenced by the production SUB loader.
 
 ### Shared runtime
 
-- `Shared/Lucy-Mod-SDK.js`: registers one Mod SDK identity for the addon, under name `LucySUB`, full name `Lucy SUB Addon`, version `1.29.0`, and the repository URL. It stores the returned API on `window.LucyModSDK` for all feature modules. Only the SUB loader imports the Mod SDK dependency and bootstrap.
+- `Shared/Lucy-Mod-SDK.js`: registers one Mod SDK identity for the addon, under name `LucySUB`, full name `Lucy SUB Addon`, version `1.30.0`, and the repository URL. It stores the returned API on `window.LucyModSDK` for all feature modules. Only the SUB loader imports the Mod SDK dependency and bootstrap.
 - `Shared/BC-V3-Transport.js`: bridges generic `LUCY/1` packets to the existing `LUCY3` hidden-message envelope (`LUCY_DOMSUB_V3`, type `Hidden`). It uses a Mod SDK hook on `ChatRoomMessage` while subscribed, and removes that hook after the last subscriber closes.
 
 ### Documentation
@@ -75,7 +78,7 @@ Both userscripts use `@run-at document-end`, page injection and no privileged gr
 2. The SUB loader first loads the Bondage Club Mod SDK 1.2.0 from jsDelivr, then `Shared/Lucy-Mod-SDK.js`. The latter calls `bcModSdk.registerMod` once before the loader waits for a logged-in Player. It does not create an Extensions menu.
 3. The SUB loader waits until Player, ServerSend, ChatRoomMessage, the core/composer/transport and the registered Mod SDK API are available.
 4. The DOM loader waits for its own core/transport and the same page's shared Mod SDK registration, then creates the controller-role V3 adapter and attaches it to `LucyDOM`.
-5. The SUB loader creates its listener, creates a listener-role V3 adapter using that listener's generated ID, attaches it, then composes the listener modules.
+5. The SUB loader creates its listener, creates a listener-role V3 adapter using that listener's generated ID, composes the listener modules, then attaches the transport so presence providers are registered before the first hello.
 
 Do not hard-code generated controller/listener IDs. Never load the DOM source into the SUB loader or SUB source into the DOM loader.
 
@@ -84,7 +87,7 @@ Do not hard-code generated controller/listener IDs. Never load the DOM source in
 The addon registers exactly one identity:
 - SDK short name: `LucySUB`
 - Full name: `Lucy SUB Addon`
-- Version: `1.29.0`
+- Version: `1.30.0`
 - Repository: `https://github.com/AliciaxxBC/Lucy-s-Sub-Addon`
 - SDK dependency: `bondage-club-mod-sdk@1.2.0`
 
@@ -122,7 +125,7 @@ DOM feature settings use localStorage keys:
 
 The DOM core builds these from `lucy.settings.<featureId>.<participantId>` and stores a JSON object per feature/listener. Writes are best-effort; storage errors are swallowed and the current session can continue. Listener IDs are randomly generated when the SUB core starts, so persisted settings may not map to the next listener instance after a reload.
 
-The listener keeps Luck settings, Blindness state, Sedate switches, Type task and Words counters in runtime memory. They are reset by feature/listener cleanup or a page reload. Words uses the separate integration flag `wordsCommunicationLock` in Sedate so clearing Words does not clear a manual Sedate communication restriction.
+The listener keeps Luck settings, Blindness state, Sedate switches, Type task and Words counters in runtime memory. They are reset by feature/listener cleanup or a page reload. Text Overlay is persisted separately for each Sub account under lucy.text-overlay.v1.<MemberNumber> and restored if enabled. Words uses the separate integration flag `wordsCommunicationLock` in Sedate so clearing Words does not clear a manual Sedate communication restriction.
 
 Important globals include:
 - `LucyDOMCore`, `LucyDOM`, `LucyDOMFeatures`, `LucyControlPanel`
@@ -151,3 +154,14 @@ The production loaders no longer use @require for Lucy source modules. On each p
 CSP fallback order is nonce-authorised inline script, Blob-backed script URL, then cache-busted raw GitHub script URL. The browser policy must still allow the source prefetch through connect-src and at least one script execution path. A strict page CSP that blocks all available routes cannot be bypassed by an @grant none page-injected userscript.
 
 Lucy DOM alone can build the GUI but cannot attach its game transport because the Mod SDK registration is owned by the SUB loader. Install both scripts for a complete controller/listener setup.
+
+
+## Text Overlay details
+
+The Text Overlay card is registered in the same Control catalogue as the other controls. Its draft form is local to the DOM and supports up to 280 Unicode code points, #RRGGBB colour, five local system-font stacks, font size from 1–10% of screen height, nine anchor presets and independent -20..+20 percentage offsets. Its 16:9 black preview scales the text relative to the preview box. Draft edits never send a command.
+
+Only On/Off, Apply, Clear and a one-time state re-sync send commands: textOverlay.set, textOverlay.clear and textOverlay.get. The UI distinguishes the local draft from the Sub-confirmed state and only commits a change after the matching response.
+
+The Sub validates every field and caps the serialized state at 1,600 characters. It stores the overlay per Player.MemberNumber, uses textContent (never HTML), and displays a fixed pointer-events:none layer. Font size uses vh and placement uses viewport percentages, so resize is handled by CSS without a polling or animation loop. The layer remains present through room changes and DOM disconnection; it is recreated from account storage after a Sub page reload.
+
+SUB Core presence providers are included in listener hello metadata and hello replies only. They are not added to periodic heartbeat. The SUB loader composes modules before attaching transport so the Text Overlay provider is ready before the initial hello.

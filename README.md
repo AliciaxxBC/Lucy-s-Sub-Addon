@@ -18,6 +18,7 @@ The clients communicate through Lucy's V3 hidden-room-message adapter. The SUB u
 | Sedate | Restricts self-removal/escape actions, item use against other characters, and outgoing communication. |
 | Type | Shows a private typing task with a sentence, repetitions, optional blackout, and optional strict input checking. |
 | Words | Counts outgoing words and activates Sedate's communication block when the allowance reaches zero. |
+| Text Overlay | Designs styled text in DOM and displays it as a persistent, click-through layer on the Sub screen. |
 
 The controller also includes a Dashboard, participant selection, a searchable alphabetical Control catalogue, and participant-specific local settings. A local demo implementation is kept in source but is not included in the production loaders.
 
@@ -30,11 +31,11 @@ Install **both** userscripts in Violentmonkey (or a compatible userscript manage
 
 The loaders are configured to update from the raw GitHub files on the repository's `main` branch. The DOM loader loads only DOM source plus the shared transport. The SUB loader loads only SUB source plus the shared transport, and loads the pinned Bondage Club Mod SDK 1.2.0 dependency before Lucy's SDK bootstrap.
 
-The SUB loader owns the single Mod SDK registration. It registers **Lucy SUB Addon** (SDK short name `LucySUB`, version `1.29.0`, repository link above) at document end, without waiting for a logged-in Player. The DOM loader waits for that registration before attaching its room transport. Both on-screen interface and SDK registration are intended to be present before the player logs in. No Profile > Extensions menu is registered.
+The SUB loader owns the single Mod SDK registration. It registers **Lucy SUB Addon** (SDK short name `LucySUB`, version `1.30.0`, repository link above) at document end, without waiting for a logged-in Player. The DOM loader waits for that registration before attaching its room transport. Both on-screen interface and SDK registration are intended to be present before the player logs in. No Profile > Extensions menu is registered.
 
 ## On-screen controller
 
-The controller is created by `DOM/Core/DOM-Core.js` when the DOM userscript loads. It is an on-screen window, not a Profile/Extensions menu. Use the header to drag it, the dash button to minimise it, and the floating `L` bubble to restore it. The Dashboard shows listener discovery and selection; the Control workspace exposes the five controls.
+The controller is created by `DOM/Core/DOM-Core.js` when the DOM userscript loads. It is an on-screen window, not a Profile/Extensions menu. Use the header to drag it, the dash button to minimise it, and the floating `L` bubble to restore it. The Dashboard shows listener discovery and selection; the Control workspace exposes the six controls.
 
 ## Architecture and loading
 
@@ -52,7 +53,7 @@ The SDK dependency is pinned to 1.2.0 in the SUB loader. See the Mod SDK source 
 
 - The LUCY/1 packet protocol is not cryptographic authentication. A client that successfully announces itself as a controller can be discovered; do not treat packet IDs or metadata as proof of trust.
 - Controller settings are stored in the browser's localStorage per feature and listener ID. Listener IDs are generated at runtime, so settings may not carry over to a newly-created listener identity after a reload.
-- Blindness, Sedate, Type and Words state is runtime state on the listener and is not persisted by the SUB client.
+- Blindness, Sedate, Type and Words state is runtime state on the listener and is not persisted by the SUB client. Text Overlay is persisted separately for each Sub account.
 - The game-specific SDK hooks require in-game validation against the current Bondage Club version. See the project knowledge file for known risks and unresolved questions.
 
 
@@ -61,3 +62,8 @@ The SDK dependency is pinned to 1.2.0 in the SUB loader. See the Mod SDK source 
 Both loaders fetch their complete source list from one resolved main commit on every Bondage Club page load, validate all files before executing any, then run them sequentially. Feature source files are no longer loaded with @require, avoiding userscript-manager caching of stale files. SUB retains only the pinned third-party Mod SDK 1.2.0 @require. Install each loader once; later source updates are picked up automatically on the next page load.
 
 The Lucy GUI now starts minimised every time. The panel and floating restore bubble retain separate dragged positions in localStorage. The DOM loader relies on the Mod SDK registration made by the SUB loader: DOM can show its GUI by itself, but cannot fully connect or function as controller without SUB.
+
+
+## Text Overlay
+
+Use the Text Overlay control to write up to 280 characters, choose colour, font, screen-relative size and placement, and view a local black-screen preview. Changes remain local until you turn the overlay on or press Apply. Clear turns it off and removes its text. The Sub stores the state separately for each account and keeps displaying it across room changes and DOM disconnection. The DOM only shows a change as successful after the Sub confirms it.

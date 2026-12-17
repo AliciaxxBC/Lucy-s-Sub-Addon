@@ -11,6 +11,7 @@
 - `DOM/Features/Controls/Sedate.js` — listener restriction UI.
 - `DOM/Features/Controls/Type.js` — typing task UI.
 - `DOM/Features/Controls/Words.js` — word allowance UI.
+- `DOM/Features/Controls/Text-Overlay.js` — local text designer, live preview and response-confirmed commands.
 - `DOM/Features/Controls/assets/lucy-blindness-chat.webp` — Chat preview image.
 - `DOM/Features/Controls/assets/lucy-blindness-room.webp` — Room preview image.
 - `DOM/Features/Demo/DOM-Demo.js` — optional local in-memory demo, not loaded by production DOM loader.
@@ -18,13 +19,14 @@
 ## Production SUB client and shared runtime
 
 - `SUB/Loader/Lucy-SUB.user.js` — SUB userscript metadata/bootstrap; loads the SDK dependency and SUB runtime.
-- `SUB/Core/SUB-Core.js` — listener identity, command registry, controller discovery, response cache and heartbeat.
+- `SUB/Core/SUB-Core.js` — listener identity, command registry, controller discovery, presence metadata providers, response cache and heartbeat.
 - `SUB/Features/SUB-Features.js` — listener feature composer.
 - `SUB/Features/Luck.js` — SDK-hooked ActionDice weighting.
 - `SUB/Features/Blindness.js` — listener blur/blackout overlays.
 - `SUB/Features/Sedate.js` — SDK-hooked restrictions and communication controls.
 - `SUB/Features/Type.js` — listener typing task overlay.
 - `SUB/Features/Words.js` — word counting and Sedate lock integration.
+- `SUB/Features/Text-Overlay.js` — per-account saved, click-through text display and presence snapshot provider.
 - `SUB/Features/Demo/SUB-Demo.js` — optional demo command handlers, not loaded by production SUB loader.
 - `Shared/Lucy-Mod-SDK.js` — one shared Mod SDK registration for all Lucy hooks.
 - `Shared/BC-V3-Transport.js` — LUCY/1 to LUCY3 hidden-room transport adapter; SDK hook for incoming room messages.

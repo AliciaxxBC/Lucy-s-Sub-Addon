@@ -18,6 +18,7 @@
     const controllers = new Map();
     const responseCache = new Map();
     const inFlight = new Map();
+    const presenceProviders = new Set();
 
     let transport = null;
     let unsubscribe = null;
@@ -55,6 +56,29 @@
         const oldestKey = responseCache.keys().next().value;
         responseCache.delete(oldestKey);
       }
+    }
+
+    function getPresenceMetadata() {
+      const metadata = {};
+      for (const provider of [...presenceProviders]) {
+        try {
+          const value = provider();
+          if (value && typeof value === "object" && !Array.isArray(value)) {
+            Object.assign(metadata, value);
+          }
+        } catch (error) {
+          console.warn("[Lucy SUB] Presence metadata provider failed:", error);
+        }
+      }
+      return metadata;
+    }
+
+    function registerPresenceProvider(provider) {
+      if (typeof provider !== "function") {
+        throw new TypeError("Presence metadata provider must be a function.");
+      }
+      presenceProviders.add(provider);
+      return () => presenceProviders.delete(provider);
     }
 
     function createResponse(request, status, result, error) {
@@ -228,8 +252,9 @@
           to: sender,
           label: options.label || "Lucy Listener",
           metadata: {
-            role: "listener",
-            ...(options.metadata || {})
+            ...(options.metadata || {}),
+            ...getPresenceMetadata(),
+            role: "listener"
           }
         });
 
@@ -341,8 +366,9 @@
           kind: "hello",
           label: options.label || "Lucy Listener",
           metadata: {
-            role: "listener",
-            ...(options.metadata || {})
+            ...(options.metadata || {}),
+            ...getPresenceMetadata(),
+            role: "listener"
           }
         });
 
@@ -432,6 +458,7 @@
 
       commands.clear();
       controllers.clear();
+      presenceProviders.clear();
       responseCache.clear();
       inFlight.clear();
 
@@ -445,6 +472,7 @@
       protocol: PROTOCOL,
       registerCommand,
       unregisterCommand,
+      registerPresenceProvider,
       getCommands: () => [...commands.keys()],
       getControllers: () =>
         [...controllers.values()].map(item => ({

@@ -2,7 +2,7 @@
 // @name         Lucy SUB
 // @namespace    https://github.com/AliciaxxBC/Lucy-s-Sub-Addon
 // @description  Lucy listener client and V3 room transport.
-// @version      1.29.0
+// @version      1.30.0
 // @include      /^https:\/\/(?:[a-z0-9-]+\.)*(?:bondageprojects\.elementfx\.com|bondage-europe\.com|bondageeurope\.com|bondageprojects\.com|bondage-asia\.com)(?:\/.*)?$/
 // @exclude      *://*/changelog.html*
 // @run-at       document-end
@@ -24,7 +24,7 @@
   const REPOSITORY="AliciaxxBC/Lucy-s-Sub-Addon";
   const API_URL="https://api.github.com/repos/"+REPOSITORY+"/git/ref/heads/main";
   const RAW_BASE="https://raw.githubusercontent.com/"+REPOSITORY;
-  const BOOTSTRAP_KEY="__LUCY_SUB_REMOTE_LOADER_129__";
+  const BOOTSTRAP_KEY="__LUCY_SUB_REMOTE_LOADER_130__";
   const SOURCES=[
   {
     "path": "Shared/Lucy-Mod-SDK.js"
@@ -52,6 +52,9 @@
   },
   {
     "path": "SUB/Features/Words.js"
+  },
+  {
+    "path": "SUB/Features/Text-Overlay.js"
   }
 ];
   const MIN_SOURCE_LENGTH=500;
@@ -282,8 +285,8 @@
             localId: nextListener.id
           });
     
-          nextListener.attachTransport(nextTransport);
           ROOT.LucySUBFeatures.compose(nextListener);
+          nextListener.attachTransport(nextTransport);
         } catch (error) {
           try {
             nextListener?.stop();
