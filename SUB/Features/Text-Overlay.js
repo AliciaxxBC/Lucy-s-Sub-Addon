@@ -145,6 +145,7 @@
     register(listener) {
       const storageKey = accountStorageKey();
       let state = defaults();
+      let revision = 0;
       let closed = false;
       let layer = null;
       let textNode = null;
@@ -152,19 +153,23 @@
       try {
         const saved = localStorage.getItem(storageKey);
         if (saved) {
-          state = sanitiseStored(JSON.parse(saved));
+          const stored = JSON.parse(saved);
+          state = sanitiseStored(stored);
+          if (Number.isSafeInteger(stored?.revision) && stored.revision >= 0) {
+            revision = stored.revision;
+          }
         }
       } catch (error) {
         console.warn("[Lucy Text Overlay] Could not restore this account's saved overlay:", error);
       }
 
       function snapshot() {
-        return { ...state };
+        return { ...state, revision };
       }
 
-      function save(next) {
+      function save(next, nextRevision) {
         try {
-          localStorage.setItem(storageKey, JSON.stringify(next));
+          localStorage.setItem(storageKey, JSON.stringify({ ...next, revision: nextRevision }));
         } catch (error) {
           throw new Error("Could not save Text Overlay for this Sub account: " +
             (error && error.message ? error.message : "browser storage is unavailable."));
@@ -238,8 +243,10 @@
       }
 
       function apply(next) {
-        save(next);
+        const nextRevision = revision + 1;
+        save(next, nextRevision);
         state = next;
+        revision = nextRevision;
         render();
         return snapshot();
       }

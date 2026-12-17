@@ -342,7 +342,11 @@
       function showPeerState(peer, announce) {
         const snapshot = normalise(peer?.metadata?.textOverlay);
         if (snapshot) {
-          const presenceSnapshot = JSON.stringify(snapshot);
+          const rawRevision = peer?.metadata?.textOverlay?.revision;
+          const revision = Number.isSafeInteger(rawRevision) && rawRevision >= 0
+            ? rawRevision
+            : null;
+          const presenceSnapshot = JSON.stringify({ revision, state: snapshot });
           // Participant status notifications also happen for unrelated
           // command responses. Only a new hello metadata snapshot is fresh
           // remote state; do not roll back a newer acknowledged command.

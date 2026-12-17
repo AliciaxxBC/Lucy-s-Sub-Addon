@@ -87,3 +87,6 @@ Do not install raw feature files individually. Do not add a Profile > Extensions
 - DOM/Features/Controls/Text-Overlay.js is loaded after Control-Panel.js and registers the Text Overlay card.
 - SUB/Features/Text-Overlay.js is loaded after SUB-Features.js and registers the listener command handlers and per-account persistence.
 - SUB Core presence providers are ready before the initial hello because the loader composes the listener features before attaching its transport.
+
+
+Text Overlay's per-account stored state carries a monotonically increasing revision. The revision is included in command snapshots and hello metadata, but not in command requests or periodic heartbeat messages. DOM uses it to distinguish fresh Sub hello snapshots from unchanged participant metadata emitted by unrelated response/status updates.

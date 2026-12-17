@@ -406,7 +406,7 @@ Commands:
 - textOverlay.clear: save defaults (empty text and disabled overlay).
 - textOverlay.get: return the saved current snapshot for a one-time DOM re-sync.
 
-The Sub stores the state in localStorage key lucy.text-overlay.v1.<MemberNumber>. The member number comes from the current Player and is not included in the packet. Different account keys never share state. If storage cannot be read, the module starts with a safe disabled default. If a command cannot be persisted, it returns an error and does not change the in-memory state or display.
+The Sub stores the state in localStorage key lucy.text-overlay.v1.<MemberNumber>. The member number comes from the current Player and is not included in the packet. Different account keys never share state. Each stored state includes a per-account revision number that increments on each accepted set/clear change; it is returned in command snapshots and hello metadata so the DOM can recognise fresh reconnect state without confusing it with stale cached participant metadata. The revision is not sent in command requests and is not broadcast by periodic heartbeats. If storage cannot be read, the module starts with a safe disabled default. If a command cannot be persisted, it returns an error and does not change the in-memory state or display.
 
 The visible overlay consists of a full-viewport fixed container and a text node. Both use pointer-events:none. Text uses pre-wrap and overflow-wrap:anywhere; no DOM click/keyboard handlers, timers, requestAnimationFrame loops, or resize handlers are installed. CSS font-size in vh and position in percentages are recalculated by the browser when the viewport changes.
 
