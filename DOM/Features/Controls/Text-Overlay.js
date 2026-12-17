@@ -98,6 +98,7 @@
       let pending = null;
       let syncRequestedFor = null;
       let remoteKnown = false;
+      let lastPresenceSnapshot = null;
 
       const make = (tag, className, value) => {
         const node = document.createElement(tag);
@@ -341,17 +342,24 @@
       function showPeerState(peer, announce) {
         const snapshot = normalise(peer?.metadata?.textOverlay);
         if (snapshot) {
-          confirmed = snapshot;
-          remoteKnown = true;
-          if (!dirty && !pending) {
-            draft = { ...snapshot };
-            syncForm();
-            renderPreview();
+          const presenceSnapshot = JSON.stringify(snapshot);
+          // Participant status notifications also happen for unrelated
+          // command responses. Only a new hello metadata snapshot is fresh
+          // remote state; do not roll back a newer acknowledged command.
+          if (!remoteKnown || presenceSnapshot !== lastPresenceSnapshot) {
+            lastPresenceSnapshot = presenceSnapshot;
+            confirmed = snapshot;
+            remoteKnown = true;
+            if (!dirty && !pending) {
+              draft = { ...snapshot };
+              syncForm();
+              renderPreview();
+            }
+            renderConfirmed();
+            if (announce && !pending) status.textContent = snapshot.enabled
+              ? "Received the Sub's active Text Overlay and settings."
+              : "Received the Sub's saved Text Overlay settings; overlay is off.";
           }
-          renderConfirmed();
-          if (announce && !pending) status.textContent = snapshot.enabled
-            ? "Received the Sub's active Text Overlay and settings."
-            : "Received the Sub's saved Text Overlay settings; overlay is off.";
         } else if (peer?.online && !remoteKnown) {
           status.textContent = "Requesting the Sub's current Text Overlay state…";
           requestState(peer);
@@ -366,6 +374,7 @@
           selectedId = nextId;
           remoteKnown = false;
           syncRequestedFor = null;
+          lastPresenceSnapshot = null;
           dirty = false;
           pending = null;
           confirmed = defaults();
@@ -435,7 +444,11 @@
 
       function sendToggle() {
         const enabled = !confirmed.enabled;
-        const next = { ...draft, enabled };
+        // Turning on applies the local draft. Turning off changes only the
+        // last Sub-confirmed state; un-applied edits require the Apply button.
+        const next = enabled
+          ? { ...draft, enabled: true }
+          : { ...confirmed, enabled: false };
         if (enabled && !next.text.trim()) {
           liveToggle.checked = confirmed.enabled;
           status.textContent = "Write your text first, then turn the overlay on.";
